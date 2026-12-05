@@ -8,6 +8,6 @@ TEST_CASE("The Windows build targets x64 and C++20") {
 #endif
 
     CHECK(targetsX64);
-    CHECK(sizeof(void *) == 4);
+    CHECK(sizeof(void *) == 8);
     CHECK(__cplusplus >= 202002L);
 }
