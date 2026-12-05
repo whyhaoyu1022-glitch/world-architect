@@ -1,0 +1,3 @@
+qt_add_executable(world_architect WIN32 main.cpp)
+target_link_libraries(world_architect PRIVATE world_architect_ui)
+set_target_properties(world_architect PROPERTIES OUTPUT_NAME WorldArchitect)

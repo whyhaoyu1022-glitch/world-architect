@@ -1,0 +1,119 @@
+name: Windows CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    name: Windows x64 Release
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      VCPKG_BINARY_SOURCES: clear
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Check C++ formatting
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          clang-format --version
+          $sources = git ls-files -- '*.cpp' '*.h'
+          if (-not $sources) { throw 'No C++ source files found for clang-format' }
+          clang-format --dry-run --Werror $sources
+
+      - name: Bootstrap pinned vcpkg
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $vcpkgRoot = Join-Path $env:RUNNER_TEMP 'vcpkg'
+          $manifest = Get-Content vcpkg.json -Raw | ConvertFrom-Json
+          $revision = $manifest.'builtin-baseline'
+          git init $vcpkgRoot
+          git -C $vcpkgRoot remote add origin https://github.com/microsoft/vcpkg.git
+          git -C $vcpkgRoot fetch --depth 1 origin $revision
+          git -C $vcpkgRoot checkout --detach FETCH_HEAD
+          $actualRevision = git -C $vcpkgRoot rev-parse HEAD
+          if ($actualRevision -ne $revision) { throw "Unexpected vcpkg revision: $actualRevision" }
+          Write-Host "vcpkg checkout and manifest baseline: $actualRevision"
+          & "$vcpkgRoot/bootstrap-vcpkg.bat" -disableMetrics
+          & "$vcpkgRoot/vcpkg.exe" version
+          "WA_VCPKG_ROOT=$vcpkgRoot" >> $env:GITHUB_ENV
+
+      - name: Install Qt 6.8.3 MSVC x64
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $qtInstall = Join-Path $env:RUNNER_TEMP 'qt'
+          python -m pip install 'aqtinstall==3.3.0'
+          python -m aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 --outputdir $qtInstall --archives qtbase
+          $qtRoot = Join-Path $qtInstall '6.8.3/msvc2022_64'
+          $qtVersion = & "$qtRoot/bin/qmake.exe" -query QT_VERSION
+          if ($qtVersion -ne '6.8.3') { throw "Unexpected Qt version: $qtVersion" }
+          Write-Host "Qt $qtVersion (win64_msvc2022_64)"
+          "WA_QT_ROOT=$qtRoot" >> $env:GITHUB_ENV
+
+      - name: Configure Windows x64
+        run: cmake --preset windows-x64
+
+      - name: Build Release
+        run: cmake --build --preset windows-x64-release
+
+      - name: Check that CTest rejects an empty test selection
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $reportDirectory = Join-Path (Get-Location) 'out/build/windows-x64/reports'
+          New-Item -ItemType Directory -Force $reportDirectory | Out-Null
+          $output = ctest --preset windows-x64-release -R '^__no_world_architect_tests__$' --no-tests=error 2>&1
+          $emptySelectionExit = $LASTEXITCODE
+          $log = Join-Path $reportDirectory 'ctest-no-tests.log'
+          $output | Tee-Object -FilePath $log
+          "Empty CTest selection exit code: $emptySelectionExit" | Tee-Object -FilePath $log -Append
+          if ($emptySelectionExit -eq 0 -or -not ($output -match 'No tests were found')) {
+            throw 'CTest did not report a failing empty selection'
+          }
+          exit 0
+
+      - name: Run Catch2 and Qt Test
+        run: |
+          $reportDirectory = Join-Path (Get-Location) 'out/build/windows-x64/reports'
+          ctest --preset windows-x64-release --output-on-failure --no-tests=error `
+            --output-junit "$reportDirectory/ctest-junit.xml" --output-log "$reportDirectory/ctest.log"
+
+      - name: Upload CTest reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-x64-test-reports
+          path: out/build/windows-x64/reports/
+          if-no-files-found: warn
+
+      - name: Stage and verify Release files
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $stage = Join-Path (Get-Location) 'out/artifacts/windows-x64-release'
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          Copy-Item 'out/build/windows-x64/src/app/Release/WorldArchitect.exe' $stage
+          & "$env:WA_QT_ROOT/bin/windeployqt.exe" --release --no-compiler-runtime --no-translations `
+            --no-opengl-sw --no-system-d3d-compiler --dir $stage "$stage/WorldArchitect.exe"
+          $requiredFiles = @('WorldArchitect.exe', 'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll', 'platforms/qwindows.dll')
+          foreach ($file in $requiredFiles) {
+            if (-not (Test-Path (Join-Path $stage $file) -PathType Leaf)) {
+              throw "Missing required Release file: $file"
+            }
+            Write-Host "Verified Release file: $file"
+          }
+
+      - name: Upload Windows Release files
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-x64-release
+          path: out/artifacts/windows-x64-release/
+          if-no-files-found: error
