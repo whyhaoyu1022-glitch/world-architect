@@ -10,7 +10,7 @@
 | vcpkg | `ef7dbf94b9198bc58f45951adcf1f041fcbc5ea0`（`2025.06.13`），引导程序版本 `2025-06-02` | MIT，使用同一个提交作为 checkout 和 manifest baseline。升级时核对 port 版本、编译器兼容性和公开下载。 [vcpkg 版本策略](https://learn.microsoft.com/en-us/vcpkg/users/versioning) |
 | Catch2 | `3.8.1`，由 manifest baseline 解析 | BSL-1.0，单元测试框架，在 Windows 构建为静态库，仅链接测试程序。 [锁定的 port](https://github.com/microsoft/vcpkg/blob/ef7dbf94b9198bc58f45951adcf1f041fcbc5ea0/ports/catch2/vcpkg.json) |
 | aqtinstall | `3.3.0` | MIT，安装官方 Qt 档案，仅用于构建环境。Python 传递依赖和 Qt 下载镜像会维护更新。 [aqtinstall 发行信息](https://pypi.org/project/aqtinstall/3.3.0/) |
-| Actions | `checkout v4.2.2`、`upload-artifact v4.6.2` | MIT，分别检出代码和保存产物，工作流固定完整提交 SHA。升级时核对托管 Runner 与制品服务兼容性。 |
+| Actions | `checkout v5.0.0`、`upload-artifact v6.0.0` | MIT，分别检出代码和保存产物，工作流固定完整提交 SHA。使用 Node.js 24，升级时核对托管 Runner 与制品服务兼容性。 |
 
 ## 准备依赖
 
