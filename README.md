@@ -1,8 +1,9 @@
 # World Architect
 
-面向 Windows 11 x64 的本地静态虚构世界编辑器。Phase 0 首轮提供一个可启动的 Qt 主窗口和可重复执行的 Windows 构建与测试流程。
+面向 Windows 11 x64 的本地静态虚构世界编辑器。Phase 0 提供最小 Qt 主窗口、本地应用日志，以及可重复执行的 Windows 构建与测试流程。
 
 - [构建、测试与格式检查](docs/development/build-and-test.md)
+- [应用日志位置与查看方法](docs/development/build-and-test.md#应用日志)
 - [当前模块结构](docs/architecture/architecture.md)
 - [开发主规格 V1.0](docs/MASTER_DEVELOPMENT_SPEC_V1.md)
 

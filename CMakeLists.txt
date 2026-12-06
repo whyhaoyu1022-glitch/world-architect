@@ -12,10 +12,14 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_compile_options(/W4 /permissive- /utf-8 /Zc:__cplusplus)
 
 find_package(Qt6 6.8.3 EXACT CONFIG REQUIRED COMPONENTS Widgets)
+find_package(spdlog 1.15.3 EXACT CONFIG REQUIRED)
+find_package(fmt 11.0.2 EXACT CONFIG REQUIRED)
 
 message(STATUS "World Architect toolchain: ${CMAKE_GENERATOR}, ${CMAKE_GENERATOR_PLATFORM}, "
                "${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}, C++${CMAKE_CXX_STANDARD}, Qt ${Qt6_VERSION}")
+message(STATUS "World Architect logging: spdlog ${spdlog_VERSION}, fmt ${fmt_VERSION}")
 
+add_subdirectory(src/infrastructure/logging)
 add_subdirectory(src/ui)
 add_subdirectory(src/app)
 
@@ -27,4 +31,5 @@ if(BUILD_TESTING)
 
     add_subdirectory(tests/unit)
     add_subdirectory(tests/ui)
+    add_subdirectory(tests/integration)
 endif()

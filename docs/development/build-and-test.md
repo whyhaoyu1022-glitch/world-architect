@@ -9,6 +9,7 @@
 | Qt Widgets / Qt Test（`qtbase`） | `6.8.3`、`win64_msvc2022_64` | 界面与 UI 测试，来自同一套 Qt。开源许可选项含 LGPL-3.0，另有商业许可。升级时核对 Qt 插件、MSVC ABI 和部署清单。外部分发前需审查 Qt 及其随附组件的许可义务。 [Qt 许可说明](https://doc.qt.io/qt-6.8/licensing.html) |
 | vcpkg | `ef7dbf94b9198bc58f45951adcf1f041fcbc5ea0`（`2025.06.13`），引导程序版本 `2025-06-02` | MIT，使用同一个提交作为 checkout 和 manifest baseline。升级时核对 port 版本、编译器兼容性和公开下载。 [vcpkg 版本策略](https://learn.microsoft.com/en-us/vcpkg/users/versioning) |
 | Catch2 | `3.8.1`，由 manifest baseline 解析 | BSL-1.0，单元测试框架，在 Windows 构建为静态库，仅链接测试程序。 [锁定的 port](https://github.com/microsoft/vcpkg/blob/ef7dbf94b9198bc58f45951adcf1f041fcbc5ea0/ports/catch2/vcpkg.json) |
+| spdlog / fmt | `1.15.3` / `11.0.2#1`，沿用 manifest baseline | MIT，分别负责诊断记录和格式化。日志模块通过头文件目标编译这两个库，Release 产物无需部署它们的 DLL。升级时核对 vcpkg 导出的 CMake 目标、宽字符路径与格式化行为。 [spdlog port](https://github.com/microsoft/vcpkg/blob/ef7dbf94b9198bc58f45951adcf1f041fcbc5ea0/ports/spdlog/vcpkg.json) · [fmt port](https://github.com/microsoft/vcpkg/blob/ef7dbf94b9198bc58f45951adcf1f041fcbc5ea0/ports/fmt/vcpkg.json) |
 | aqtinstall | `3.3.0` | MIT，安装官方 Qt 档案，仅用于构建环境。Python 传递依赖和 Qt 下载镜像会维护更新。 [aqtinstall 发行信息](https://pypi.org/project/aqtinstall/3.3.0/) |
 | Actions | `checkout v5.0.0`、`upload-artifact v6.0.0` | MIT，分别检出代码和保存产物，工作流固定完整提交 SHA。使用 Node.js 24，升级时核对托管 Runner 与制品服务兼容性。 |
 
@@ -56,7 +57,7 @@ ctest --preset windows-x64-release --output-on-failure --no-tests=error `
   --output-junit "$reportDirectory/ctest-junit.xml" --output-log "$reportDirectory/ctest.log"
 ```
 
-CTest 应报告 `unit.build_contract` 和 `ui.main_window` 两项通过。UI 测试使用原生 Windows 平台插件。验证空测试筛选时，以下命令应输出 `No tests were found` 并返回非零退出码。
+全量 CTest 应运行 `unit.build_contract`、`ui.main_window` 和三项 `integration.app_logging.*` 用例。日志用例分别验证正常启动与退出、可恢复错误及敏感输入、日志目录不可用。使用 Qt 的用例通过原生 Windows 平台插件运行。验证空测试筛选时，以下命令应输出 `No tests were found` 并返回非零退出码。
 
 ```powershell
 ctest --preset windows-x64-release -R '^__no_world_architect_tests__$' --no-tests=error
@@ -69,6 +70,12 @@ $env:PATH = "$env:WA_QT_ROOT/bin;$env:PATH"
 $env:QT_QPA_PLATFORM_PLUGIN_PATH = "$env:WA_QT_ROOT/plugins/platforms"
 & './out/build/windows-x64/src/app/Release/WorldArchitect.exe'
 ```
+
+## 应用日志
+
+在文件资源管理器地址栏输入 `%LOCALAPPDATA%\WorldArchitect\logs`，用文本编辑器打开 `WorldArchitect.log`。应用追加写入日志，正常退出时刷新。每行包含本地时间及 UTC 偏移、级别、模块和消息。附加 Visual Studio 调试器时，可在“输出”窗口查看同格式的 Windows 调试消息。
+
+应用启动时若无法定位或创建日志目录，或无法打开日志文件，窗口显示后会出现一次中文提示。关闭提示后可继续使用并退出应用，诊断仍发送到可用的 Windows 调试输出。错误记录和提示使用受控的操作与结果，完整文件路径、原始异常和凭据不进入日志。日志保存在本机。
 
 ## GitHub Actions 产物与分支保护
 
