@@ -1,10 +1,16 @@
-#include "main_window.h"
+#include "application.h"
 
 #include <QApplication>
+#include <QStandardPaths>
 
 int main(int argc, char *argv[]) {
     QApplication application(argc, argv);
-    world_architect::ui::MainWindow window;
-    window.show();
-    return application.exec();
+    application.setApplicationName(QStringLiteral("WorldArchitect"));
+    const auto localData =
+        QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    const auto logDirectory =
+        localData.isEmpty()
+            ? std::filesystem::path{}
+            : std::filesystem::path(localData.toStdWString()) / L"logs";
+    return world_architect::app::runApplication(logDirectory);
 }
