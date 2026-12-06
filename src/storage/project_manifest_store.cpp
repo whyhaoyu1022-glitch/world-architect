@@ -51,24 +51,25 @@ class FieldReader {
     explicit FieldReader(const QJsonObject &object, QString prefix = {})
         : object_(object), prefix_(std::move(prefix)) {}
 
-    QJsonValue read(QLatin1StringView key, QJsonValue::Type type) {
-        const auto value = object_.value(key);
+    QJsonValue read(const char *key, QJsonValue::Type type) {
+        const QLatin1StringView field(key);
+        const auto value = object_.value(field);
         if (!error_) {
             if (value.isUndefined()) {
                 error_ = ManifestError{ManifestErrorCode::missingField,
-                                       prefix_ + key};
+                                       prefix_ + field};
             } else if (value.type() != type) {
                 error_ = ManifestError{ManifestErrorCode::invalidFieldType,
-                                       prefix_ + key};
+                                       prefix_ + field};
             }
         }
         return value;
     }
 
-    QString text(QLatin1StringView key) {
+    QString text(const char *key) {
         return read(key, QJsonValue::String).toString();
     }
-    double number(QLatin1StringView key) {
+    double number(const char *key) {
         return read(key, QJsonValue::Double).toDouble();
     }
 
