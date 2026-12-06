@@ -3,3 +3,12 @@ target_link_libraries(world_architect_unit_tests PRIVATE Catch2::Catch2WithMain)
 
 add_test(NAME unit.build_contract COMMAND world_architect_unit_tests)
 set_tests_properties(unit.build_contract PROPERTIES TIMEOUT 15)
+
+add_executable(world_architect_domain_tests planet_definition_test.cpp)
+target_link_libraries(world_architect_domain_tests PRIVATE world_architect_domain Catch2::Catch2WithMain)
+
+add_test(NAME unit.planet_definition COMMAND world_architect_domain_tests)
+set_tests_properties(unit.planet_definition PROPERTIES
+    TIMEOUT 15
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
+)

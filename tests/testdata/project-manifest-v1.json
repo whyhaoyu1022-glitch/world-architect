@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "app_version": "0.1.0-alpha.3",
+  "project_id": "C4B86461-8ED2-498B-843A-9FACF4CC1660",
+  "name": "远海测绘",
+  "planet": {
+    "planet_id": "4f0a25c7-b124-4590-a882-98733a0a1771",
+    "name": "潮汐星",
+    "shape_type": "sphere",
+    "semi_major_axis_m": 3456789.125,
+    "inverse_flattening": 0,
+    "angular_unit": "degree",
+    "linear_unit": "meter",
+    "vertical_datum_id": "survey_zero_v2",
+    "sea_level_height_m": -18.25,
+    "crs_definition": "GEOGCRS[\"潮汐星\",\n  DATUM[\"远海基准\",ELLIPSOID[\"潮汐球\",3456789.125,0,LENGTHUNIT[\"metre\",1]]],\n  PRIMEM[\"远海本初子午线\",0,ANGLEUNIT[\"degree\",0.0174532925199433]],\n  CS[ellipsoidal,2],AXIS[\"latitude\",north,ORDER[1],ANGLEUNIT[\"degree\",0.0174532925199433]],AXIS[\"longitude\",east,ORDER[2],ANGLEUNIT[\"degree\",0.0174532925199433]]]",
+    "created_by_template": "survey_import",
+    "survey_epoch": "independent-field"
+  },
+  "fixture_extension": {"editable": false}
+}

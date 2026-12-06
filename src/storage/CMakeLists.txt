@@ -1,0 +1,3 @@
+add_library(world_architect_storage STATIC project_manifest_store.cpp project_manifest_store.h)
+target_include_directories(world_architect_storage PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(world_architect_storage PUBLIC world_architect_domain PRIVATE Qt6::Core)
