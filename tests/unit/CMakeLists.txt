@@ -1,0 +1,5 @@
+add_executable(world_architect_unit_tests build_contract_test.cpp)
+target_link_libraries(world_architect_unit_tests PRIVATE Catch2::Catch2WithMain)
+
+add_test(NAME unit.build_contract COMMAND world_architect_unit_tests)
+set_tests_properties(unit.build_contract PROPERTIES TIMEOUT 15)
