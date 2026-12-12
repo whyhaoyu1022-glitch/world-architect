@@ -21,3 +21,6 @@ add_test(NAME unit.raster_tile_index COMMAND world_architect_raster_grid_tests "
 set_tests_properties(unit.raster_tile_index PROPERTIES TIMEOUT 20)
 add_test(NAME unit.raster_viewport_tiles COMMAND world_architect_raster_grid_tests "[raster-viewport]")
 set_tests_properties(unit.raster_viewport_tiles PROPERTIES TIMEOUT 20)
+target_sources(world_architect_raster_grid_tests PRIVATE raster_tile_cache_test.cpp)
+add_test(NAME unit.raster_tile_cache COMMAND world_architect_raster_grid_tests "[raster-tile-cache]")
+set_tests_properties(unit.raster_tile_cache PROPERTIES TIMEOUT 20)
