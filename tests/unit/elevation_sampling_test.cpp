@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
+#include <vector>
 
 using namespace world_architect::raster;
 
@@ -76,4 +77,43 @@ TEST_CASE("Bilinear elevation never treats missing neighbors as zero",
     CHECK(reads == 1);
     CHECK(sampleBilinearElevation(size, affine, 1.0, 1.0, missing) ==
           ElevationSample{ElevationSampleError::noData});
+}
+
+TEST_CASE("Bilinear sampling across tile boundaries matches untiled data",
+          "[elevation-cross-tile]") {
+    constexpr RasterSize size{4, 4};
+    constexpr RasterSize tiles{2, 2};
+    constexpr std::array<double, 6> affine{0.0, 1.0, 0.0, 0.0, 0.0, 1.0};
+    constexpr std::array<double, 16> contiguous{
+        0.0,   1.0,   2.0,   3.0,   100.0, 101.0, 102.0, 103.0,
+        200.0, 201.0, 202.0, 203.0, 300.0, 301.0, 302.0, 303.0};
+    constexpr std::array<std::array<double, 4>, 4> blocks{{
+        {0.0, 1.0, 100.0, 101.0},
+        {2.0, 3.0, 102.0, 103.0},
+        {200.0, 201.0, 300.0, 301.0},
+        {202.0, 203.0, 302.0, 303.0},
+    }};
+    std::vector<GridCell> reads;
+    const TiledElevationReader tiled =
+        [&](TileLocation location) -> ElevationSample {
+        reads.push_back(location.tile);
+        const auto &tile = blocks.at(static_cast<std::size_t>(
+            location.tile.row * 2 + location.tile.column));
+        return tile.at(static_cast<std::size_t>(location.withinTile.row * 2 +
+                                                location.withinTile.column));
+    };
+    const ElevationReader untiled =
+        [&contiguous](GridCell cell) -> ElevationSample {
+        return contiguous.at(
+            static_cast<std::size_t>(cell.row * 4 + cell.column));
+    };
+    const auto crossTile =
+        sampleBilinearTiledElevation(size, tiles, affine, 2.0, 2.0, tiled);
+    CHECK(crossTile ==
+          sampleBilinearElevation(size, affine, 2.0, 2.0, untiled));
+    CHECK(crossTile == ElevationSample{151.5});
+    const std::vector<GridCell> expectedReads{{0, 0}, {1, 0}, {0, 1}, {1, 1}};
+    CHECK(reads == expectedReads);
+    CHECK(sampleBilinearTiledElevation(size, {0, 2}, affine, 2.0, 2.0, tiled) ==
+          ElevationSample{ElevationSampleError::readFailed});
 }

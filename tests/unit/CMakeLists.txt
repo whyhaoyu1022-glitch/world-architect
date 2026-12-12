@@ -26,3 +26,5 @@ add_test(NAME unit.raster_nearest_sample COMMAND world_architect_elevation_sampl
 set_tests_properties(unit.raster_nearest_sample PROPERTIES TIMEOUT 20)
 add_test(NAME unit.raster_bilinear_sample COMMAND world_architect_elevation_sampling_tests "[elevation-bilinear]")
 set_tests_properties(unit.raster_bilinear_sample PROPERTIES TIMEOUT 20)
+add_test(NAME unit.raster_cross_tile_sample COMMAND world_architect_elevation_sampling_tests "[elevation-cross-tile]")
+set_tests_properties(unit.raster_cross_tile_sample PROPERTIES TIMEOUT 20)

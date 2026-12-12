@@ -59,4 +59,17 @@ ElevationSample sampleBilinearElevation(RasterSize size,
     return elevation;
 }
 
+ElevationSample
+sampleBilinearTiledElevation(RasterSize size, RasterSize tileSize,
+                             const std::array<double, 6> &affine, double x,
+                             double y, const TiledElevationReader &read) {
+    return sampleBilinearElevation(
+        size, affine, x, y, [&](GridCell cell) -> ElevationSample {
+            if (const auto location = locateRasterTile(size, tileSize, cell)) {
+                return read(*location);
+            }
+            return ElevationSampleError::readFailed;
+        });
+}
+
 } // namespace world_architect::raster
