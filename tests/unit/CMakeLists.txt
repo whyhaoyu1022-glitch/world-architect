@@ -36,3 +36,7 @@ add_test(NAME unit.terrain_slope COMMAND world_architect_derivative_tests "[terr
 set_tests_properties(unit.terrain_slope PROPERTIES TIMEOUT 20)
 add_test(NAME unit.terrain_aspect COMMAND world_architect_derivative_tests "[terrain-aspect]")
 set_tests_properties(unit.terrain_aspect PROPERTIES TIMEOUT 20)
+
+target_sources(world_architect_derivative_tests PRIVATE coastline_test.cpp)
+add_test(NAME unit.coastline COMMAND world_architect_derivative_tests "[coastline]")
+set_tests_properties(unit.coastline PROPERTIES TIMEOUT 20)
