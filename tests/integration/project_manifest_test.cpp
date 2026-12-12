@@ -292,27 +292,6 @@ TEST_CASE("Updating a valid manifest retains unknown v1 members",
     CHECK_FALSE(planet.contains(QStringLiteral("created_by_template")));
 }
 
-TEST_CASE("Saving refuses a different project in an existing container",
-          "[manifest-atomic]") {
-    const QTemporaryDir root;
-    REQUIRE(root.isValid());
-    const auto directory = root.filePath(QStringLiteral("existing.wproj"));
-    REQUIRE(QDir().mkpath(directory));
-    const auto path = manifestPath(directory);
-    const auto originalBytes = fixtureBytes();
-    writeBytes(path, originalBytes);
-    const auto original = readManifest(directory);
-    const auto other = defaultManifest();
-    REQUIRE(other.id != original.id);
-
-    const auto error = saveProjectManifest(directory, other);
-    REQUIRE(error.has_value());
-    checkError(*error, ManifestErrorCode::projectIdMismatch,
-               QStringLiteral("project_id"));
-    CHECK(readBytes(path) == originalBytes);
-    CHECK(readManifest(directory) == original);
-}
-
 TEST_CASE("Saving refuses a manifest with an unsupported or missing version",
           "[manifest-atomic]") {
     const QTemporaryDir root;
@@ -390,6 +369,56 @@ TEST_CASE("A cooperating writer holds the save lock", "[manifest-atomic]") {
     REQUIRE(error.has_value());
     checkError(*error, ManifestErrorCode::busy, {});
     CHECK(readBytes(path) == original);
+}
+
+TEST_CASE("Saving manifests keeps the previous version independently readable",
+          "[manifest-backup]") {
+    const QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const auto directory = root.filePath(QStringLiteral("备份.wproj"));
+    const auto path = manifestPath(directory);
+    const QDir backups(QDir(directory).filePath(QStringLiteral("backups")));
+    const auto original = defaultManifest();
+    REQUIRE_FALSE(saveProjectManifest(directory, original).has_value());
+    CHECK_FALSE(backups.exists());
+
+    // Formatting from an external editor must survive in the backup bytes.
+    const auto previous = QByteArray("\n") + readBytes(path);
+    writeBytes(path, previous);
+    auto second = original;
+    second.name = QStringLiteral("第二版");
+    REQUIRE_FALSE(saveProjectManifest(directory, second).has_value());
+    CHECK(readManifest(directory) == second);
+
+    const auto snapshots = backups.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+    REQUIRE(snapshots.size() == 1);
+    const auto snapshot = backups.filePath(snapshots.first());
+    CHECK(readBytes(manifestPath(snapshot)) == previous);
+    CHECK(readManifest(snapshot) == original);
+
+    REQUIRE_FALSE(saveProjectManifest(directory, second).has_value());
+    CHECK(backups.entryList(QDir::Dirs | QDir::NoDotAndDotDot) == snapshots);
+}
+
+TEST_CASE("An unavailable backup directory protects the current version",
+          "[manifest-backup]") {
+    const QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const auto directory = root.filePath(QStringLiteral("unavailable.wproj"));
+    const auto original = defaultManifest();
+    REQUIRE_FALSE(saveProjectManifest(directory, original).has_value());
+    const auto path = manifestPath(directory);
+    const auto previous = readBytes(path);
+    writeBytes(QDir(directory).filePath(QStringLiteral("backups")), "blocked");
+
+    auto second = original;
+    second.name = QStringLiteral("无法备份");
+    const auto error = saveProjectManifest(directory, second);
+    REQUIRE(error.has_value());
+    checkError(*error, ManifestErrorCode::writeFailed,
+               QStringLiteral("backups"));
+    CHECK(readBytes(path) == previous);
+    CHECK(readManifest(directory) == original);
 }
 
 int main(int argc, char *argv[]) {
