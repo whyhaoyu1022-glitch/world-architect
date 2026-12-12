@@ -41,7 +41,8 @@ target_link_libraries(world_architect_project_crs_tests PRIVATE
 )
 add_dependencies(world_architect_project_crs_tests world_architect_proj_assets)
 add_test(NAME integration.proj.project_crs COMMAND world_architect_project_crs_tests "[project-crs]")
-set_tests_properties(integration.proj.project_crs PROPERTIES
+add_test(NAME integration.proj.axis_order_and_units COMMAND world_architect_project_crs_tests "[axis-order]")
+set_tests_properties(integration.proj.project_crs integration.proj.axis_order_and_units PROPERTIES
     TIMEOUT 20
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
     ENVIRONMENT "WORLD_ARCHITECT_PROJ_RESOURCES=${WORLD_ARCHITECT_PROJ_STAGE}"

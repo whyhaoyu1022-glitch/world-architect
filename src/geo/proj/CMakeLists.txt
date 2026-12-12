@@ -5,7 +5,7 @@ add_library(world_architect_proj STATIC
     project_crs.cpp project_crs.h
 )
 target_include_directories(world_architect_proj PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(world_architect_proj PUBLIC world_architect_domain PRIVATE PROJ::proj)
+target_link_libraries(world_architect_proj PUBLIC world_architect_domain world_architect_geo PRIVATE PROJ::proj)
 
 set(WORLD_ARCHITECT_PROJ_STAGE "${CMAKE_BINARY_DIR}/proj-runtime/$<CONFIG>")
 set(WORLD_ARCHITECT_PROJ_STAGE "${WORLD_ARCHITECT_PROJ_STAGE}" PARENT_SCOPE)

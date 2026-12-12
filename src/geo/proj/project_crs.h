@@ -1,7 +1,9 @@
 #pragma once
 
+#include "geographic_coordinate.h"
 #include "planet_definition.h"
 #include "proj_runtime.h"
+#include "projected_position.h"
 
 #include <memory>
 #include <variant>
@@ -19,6 +21,13 @@ struct ProjectCrsError {
     std::optional<ProjRuntimeError> runtimeError = {};
 };
 
+enum class CrsTransformError {
+    invalidTarget,
+    unsupportedAxes,
+    operationUnavailable,
+    transformFailed
+};
+
 // Owns the project CRS and its offline context. Use an instance from one thread
 // at a time.
 class ProjectCrs final {
@@ -33,6 +42,11 @@ class ProjectCrs final {
 
     [[nodiscard]] const QUuid &planetId() const noexcept;
     [[nodiscard]] const QString &wkt2() const noexcept;
+    // The current CRS must be geographic and use degrees. The target must be a
+    // 2D projected CRS.
+    [[nodiscard]] std::variant<ProjectedPosition, CrsTransformError>
+    project(const GeographicCoordinate &point,
+            const QString &targetDefinition) const;
 
   private:
     struct State;
