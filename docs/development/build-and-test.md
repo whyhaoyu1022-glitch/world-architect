@@ -57,10 +57,16 @@ ctest --preset windows-x64-release --output-on-failure --no-tests=error `
   --output-junit "$reportDirectory/ctest-junit.xml" --output-log "$reportDirectory/ctest.log"
 ```
 
-全量 CTest 应运行 `unit.build_contract`、`ui.main_window` 和三项 `integration.app_logging.*` 用例。日志用例分别验证正常启动与退出、可恢复错误及敏感输入、日志目录不可用。使用 Qt 的用例通过原生 Windows 平台插件运行。验证空测试筛选时，以下命令应输出 `No tests were found` 并返回非零退出码。
+全量 CTest 运行 `unit.build_contract`、`ui.main_window`、三项 `integration.app_logging.*`、`unit.planet_definition` 和四项 `integration.project_manifest.*`。Qt Widgets 用例通过原生 Windows 平台插件运行。清单测试使用独立临时目录和手写 JSON 样例，并在 Windows 上拒绝目标文件的删除共享以验证提交失败。验证空测试筛选时，以下命令应输出 `No tests were found` 并返回非零退出码。
 
 ```powershell
 ctest --preset windows-x64-release -R '^__no_world_architect_tests__$' --no-tests=error
+```
+
+单独运行项目清单相关测试时使用同一 Release 预设。字段和错误语义见 [项目清单格式](../data/project-format.md)。
+
+```powershell
+ctest --preset windows-x64-release --output-on-failure --no-tests=error -R '^(unit\.planet_definition|integration\.project_manifest\.)'
 ```
 
 从开发机直接启动时，在当前终端加入 Qt DLL 和 Windows 平台插件路径。

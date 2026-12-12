@@ -20,6 +20,8 @@ message(STATUS "World Architect toolchain: ${CMAKE_GENERATOR}, ${CMAKE_GENERATOR
 message(STATUS "World Architect logging: spdlog ${spdlog_VERSION}, fmt ${fmt_VERSION}")
 
 add_subdirectory(src/infrastructure/logging)
+add_subdirectory(src/domain)
+add_subdirectory(src/storage)
 add_subdirectory(src/ui)
 add_subdirectory(src/app)
 

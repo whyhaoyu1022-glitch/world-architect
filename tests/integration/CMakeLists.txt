@@ -18,3 +18,28 @@ set_tests_properties(
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Widgets>"
     ENVIRONMENT "QT_QPA_PLATFORM=windows;QT_QPA_PLATFORM_PLUGIN_PATH=$<TARGET_FILE_DIR:Qt6::Widgets>/../plugins/platforms"
 )
+
+add_executable(world_architect_manifest_tests project_manifest_test.cpp)
+target_link_libraries(world_architect_manifest_tests PRIVATE world_architect_storage Catch2::Catch2)
+target_compile_definitions(world_architect_manifest_tests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+configure_file(../testdata/project-manifest-v1.json project-manifest-v1.json COPYONLY)
+
+add_test(NAME integration.project_manifest.default_and_fixture
+    COMMAND world_architect_manifest_tests "[manifest-default]")
+add_test(NAME integration.project_manifest.custom_planets
+    COMMAND world_architect_manifest_tests "[manifest-custom]")
+add_test(NAME integration.project_manifest.rejects_invalid_files
+    COMMAND world_architect_manifest_tests "[manifest-invalid]")
+add_test(NAME integration.project_manifest.atomic_save
+    COMMAND world_architect_manifest_tests "[manifest-atomic]")
+
+set_tests_properties(
+    integration.project_manifest.default_and_fixture
+    integration.project_manifest.custom_planets
+    integration.project_manifest.rejects_invalid_files
+    integration.project_manifest.atomic_save
+    PROPERTIES
+    TIMEOUT 20
+    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
+)
