@@ -1,5 +1,6 @@
 #include "main_window.h"
 #include "map_canvas.h"
+#include "task_panel.h"
 
 #include <QAction>
 #include <QApplication>
@@ -15,6 +16,34 @@ class MapPanelTest final : public QObject {
     Q_OBJECT
 
   private slots:
+    void updatesTaskByIdentity() {
+        using world_architect::ui::TaskState;
+        const QUuid first(
+            QStringLiteral("6bcfed45-c059-4ef7-995c-56dc633f3a52"));
+        const QUuid second(
+            QStringLiteral("23f15aa8-673d-48a8-9ea6-4302e0fce17e"));
+        const QString name = QStringLiteral("后台读取");
+        MainWindow window;
+        auto *table =
+            window.findChild<QTableWidget *>(QStringLiteral("taskTable"));
+        QVERIFY(table);
+        QCOMPARE(table->rowCount(), 0);
+        window.showTaskUpdate({first, name, 15, TaskState::running});
+        window.showTaskUpdate({second, name, 5, TaskState::running});
+        window.showTaskUpdate({first, name, 65, TaskState::running});
+        QCOMPARE(table->rowCount(), 2);
+        QCOMPARE(table->item(0, 0)->data(Qt::UserRole).toUuid(), first);
+        QCOMPARE(table->item(0, 1)->text(), QStringLiteral("65%"));
+        window.showTaskUpdate({first, name, 65, TaskState::succeeded});
+        window.showTaskUpdate({first, name, 70, TaskState::running});
+        QCOMPARE(table->rowCount(), 2);
+        QCOMPARE(table->item(0, 0)->data(Qt::UserRole).toUuid(), first);
+        QCOMPARE(table->item(0, 1)->text(), QStringLiteral("100%"));
+        QCOMPARE(table->item(0, 2)->text(), QStringLiteral("已完成"));
+        QCOMPARE(table->item(1, 0)->data(Qt::UserRole).toUuid(), second);
+        QCOMPARE(table->item(1, 1)->text(), QStringLiteral("5%"));
+    }
+
     void displaysSelectedObjectIdentity() {
         MainWindow window;
         const auto *label = window.findChild<QLabel *>(

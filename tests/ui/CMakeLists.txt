@@ -28,7 +28,8 @@ set_target_properties(world_architect_map_panel_tests PROPERTIES AUTOMOC ON)
 
 add_test(NAME ui.layers_dock COMMAND world_architect_map_panel_tests togglesLayersAtDifferentWindowSizes)
 add_test(NAME ui.attribute_identity COMMAND world_architect_map_panel_tests displaysSelectedObjectIdentity)
-set_tests_properties(ui.layers_dock ui.attribute_identity PROPERTIES
+add_test(NAME ui.task_identity COMMAND world_architect_map_panel_tests updatesTaskByIdentity)
+set_tests_properties(ui.layers_dock ui.attribute_identity ui.task_identity PROPERTIES
     TIMEOUT 20
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Widgets>"
     ENVIRONMENT "QT_QPA_PLATFORM=windows;QT_QPA_PLATFORM_PLUGIN_PATH=$<TARGET_FILE_DIR:Qt6::Widgets>/../plugins/platforms"
