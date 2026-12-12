@@ -19,4 +19,16 @@ AngleResult normalizeLongitude(double degrees) noexcept {
     return wrapped == 0.0 ? 0.0 : wrapped;
 }
 
+AngleResult validateLatitude(double degrees) noexcept {
+    if (!std::isfinite(degrees)) {
+        return CoordinateError{CoordinateField::latitude,
+                               CoordinateErrorCode::nonFinite};
+    }
+    if (degrees < -90.0 || degrees > 90.0) {
+        return CoordinateError{CoordinateField::latitude,
+                               CoordinateErrorCode::outOfRange};
+    }
+    return degrees;
+}
+
 } // namespace world_architect::geo

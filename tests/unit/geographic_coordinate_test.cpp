@@ -33,6 +33,40 @@ TEST_CASE("Longitudes wrap into the half-open interval and remain stable",
     CHECK_FALSE(std::signbit(std::get<double>(normalizeLongitude(-360.0))));
 }
 
+TEST_CASE("Latitude accepts both poles and preserves valid degrees",
+          "[latitude]") {
+    for (const double latitude : {-90.0, 90.0, 0.0, -35.123456789123}) {
+        CAPTURE(latitude);
+        const auto result = validateLatitude(latitude);
+        REQUIRE(std::holds_alternative<double>(result));
+        CHECK(std::get<double>(result) == latitude);
+    }
+}
+
+TEST_CASE(
+    "Latitude reports non-finite input separately from out-of-range degrees",
+    "[latitude]") {
+    const std::array cases{
+        std::pair{std::nextafter(-90.0, -91.0),
+                  CoordinateErrorCode::outOfRange},
+        std::pair{std::nextafter(90.0, 91.0), CoordinateErrorCode::outOfRange},
+        std::pair{std::numeric_limits<double>::infinity(),
+                  CoordinateErrorCode::nonFinite},
+        std::pair{-std::numeric_limits<double>::infinity(),
+                  CoordinateErrorCode::nonFinite},
+        std::pair{std::numeric_limits<double>::quiet_NaN(),
+                  CoordinateErrorCode::nonFinite},
+    };
+    for (const auto &[input, code] : cases) {
+        CAPTURE(input);
+        const auto result = validateLatitude(input);
+        REQUIRE(std::holds_alternative<CoordinateError>(result));
+        CHECK(std::get<CoordinateError>(result).field ==
+              CoordinateField::latitude);
+        CHECK(std::get<CoordinateError>(result).code == code);
+    }
+}
+
 TEST_CASE("Extreme finite and non-finite longitudes have defined outcomes",
           "[longitude]") {
     for (const double input : {std::numeric_limits<double>::max(),

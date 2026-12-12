@@ -18,3 +18,5 @@ target_link_libraries(world_architect_geo_tests PRIVATE world_architect_geo Catc
 
 add_test(NAME unit.longitude_normalization COMMAND world_architect_geo_tests "[longitude]")
 set_tests_properties(unit.longitude_normalization PROPERTIES TIMEOUT 15)
+add_test(NAME unit.latitude_validation COMMAND world_architect_geo_tests "[latitude]")
+set_tests_properties(unit.latitude_validation PROPERTIES TIMEOUT 15)
