@@ -16,9 +16,18 @@ struct GridCell {
     bool operator==(const GridCell &) const = default;
 };
 
+struct TileLocation {
+    GridCell tile;
+    GridCell withinTile;
+    bool operator==(const TileLocation &) const = default;
+};
+
 // Affine coefficients use GDAL order. Supply x and y in the raster CRS.
 [[nodiscard]] std::optional<GridCell>
 locateRasterPixel(RasterSize size, const std::array<double, 6> &affine,
                   double x, double y);
+
+[[nodiscard]] std::optional<TileLocation>
+locateRasterTile(RasterSize raster, RasterSize tile, GridCell pixel);
 
 } // namespace world_architect::raster

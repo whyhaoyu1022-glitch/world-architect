@@ -34,3 +34,20 @@ TEST_CASE("Rotated affine grids and unusable inputs have stable lookup results",
     CHECK_FALSE(locateRasterPixel(
         size, rotated, std::numeric_limits<double>::quiet_NaN(), 0.0));
 }
+
+TEST_CASE("Adjacent raster pixels cross tile boundaries without gaps",
+          "[raster-tiles]") {
+    constexpr RasterSize raster{7, 5};
+    constexpr RasterSize tile{3, 2};
+    CHECK(locateRasterTile(raster, tile, {2, 1}) ==
+          TileLocation{{0, 0}, {2, 1}});
+    CHECK(locateRasterTile(raster, tile, {3, 1}) ==
+          TileLocation{{1, 0}, {0, 1}});
+    CHECK(locateRasterTile(raster, tile, {3, 2}) ==
+          TileLocation{{1, 1}, {0, 0}});
+    CHECK(locateRasterTile(raster, tile, {6, 4}) ==
+          TileLocation{{2, 2}, {0, 0}});
+    CHECK_FALSE(locateRasterTile(raster, tile, {7, 4}));
+    CHECK_FALSE(locateRasterTile(raster, tile, {-1, 0}));
+    CHECK_FALSE(locateRasterTile(raster, {3, 0}, {0, 0}));
+}

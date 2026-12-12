@@ -43,4 +43,17 @@ std::optional<GridCell> locateRasterPixel(RasterSize size,
     return GridCell{static_cast<int>(column), static_cast<int>(row)};
 }
 
+std::optional<TileLocation> locateRasterTile(RasterSize raster, RasterSize tile,
+                                             GridCell pixel) {
+    if (tile.columns <= 0 || tile.rows <= 0 || pixel.column < 0 ||
+        pixel.column >= raster.columns || pixel.row < 0 ||
+        pixel.row >= raster.rows) {
+        return std::nullopt;
+    }
+    return TileLocation{
+        .tile = {pixel.column / tile.columns, pixel.row / tile.rows},
+        .withinTile = {pixel.column % tile.columns, pixel.row % tile.rows},
+    };
+}
+
 } // namespace world_architect::raster
