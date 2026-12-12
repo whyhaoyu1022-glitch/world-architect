@@ -22,10 +22,16 @@ struct RasterAffine {
     [[nodiscard]] double rowResolution() const;
 };
 
+struct RasterElevationUnit {
+    QString source;
+    std::optional<double> metersPerUnit;
+};
+
 struct GeoTiffMetadata {
     RasterDimensions dimensions;
     std::optional<QString> crsWkt;
     std::optional<RasterAffine> affine;
+    RasterElevationUnit elevationUnit;
 };
 
 enum class GeoTiffReadError { cannotRead, invalidSpatialReference };

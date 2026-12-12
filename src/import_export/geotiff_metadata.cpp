@@ -21,6 +21,25 @@ class ScopedGdalErrorHandler {
     ScopedGdalErrorHandler &operator=(const ScopedGdalErrorHandler &) = delete;
 };
 
+RasterElevationUnit readElevationUnit(GDALRasterBandH band) {
+    const QString source = QString::fromUtf8(GDALGetRasterUnitType(band));
+    const auto name = source.trimmed().toLower();
+    if (name == QStringLiteral("m") || name == QStringLiteral("meter") ||
+        name == QStringLiteral("meters") || name == QStringLiteral("metre") ||
+        name == QStringLiteral("metres")) {
+        return {source, 1.0};
+    }
+    if (name == QStringLiteral("international foot") ||
+        name == QStringLiteral("ft_i")) {
+        return {source, 0.3048};
+    }
+    if (name == QStringLiteral("us survey foot") ||
+        name == QStringLiteral("ft_us") || name == QStringLiteral("us-ft")) {
+        return {source, 1200.0 / 3937.0};
+    }
+    return {source, std::nullopt};
+}
+
 } // namespace
 
 double RasterAffine::columnResolution() const {
@@ -58,8 +77,14 @@ GeoTiffReadResult readGeoTiffMetadata(const QString &path) {
         dimensions.bands <= 0) {
         return GeoTiffReadError::cannotRead;
     }
-    GeoTiffMetadata metadata{
-        .dimensions = dimensions, .crsWkt = {}, .affine = {}};
+    const auto elevationBand = GDALGetRasterBand(dataset.get(), 1);
+    if (!elevationBand) {
+        return GeoTiffReadError::cannotRead;
+    }
+    GeoTiffMetadata metadata{.dimensions = dimensions,
+                             .crsWkt = {},
+                             .affine = {},
+                             .elevationUnit = readElevationUnit(elevationBand)};
     if (const auto reference = GDALGetSpatialRef(dataset.get())) {
         const char *const options[] = {"FORMAT=WKT2_2019", nullptr};
         char *wkt = nullptr;

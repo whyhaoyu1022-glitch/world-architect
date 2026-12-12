@@ -65,3 +65,21 @@ TEST_CASE("Non-square GeoTIFF pixels retain separate scales and row direction",
     CHECK(affine->rowResolution() == 0.5);
     CHECK(affine->coefficients[5] < 0.0);
 }
+
+TEST_CASE("GeoTIFF preserves the original elevation unit or requests one",
+          "[geotiff-unit]") {
+    const auto referenced =
+        readGeoTiffMetadata(QStringLiteral("dem-reference.tif"));
+    REQUIRE(std::holds_alternative<GeoTiffMetadata>(referenced));
+    const auto &defined = std::get<GeoTiffMetadata>(referenced).elevationUnit;
+    CHECK(defined.source == QStringLiteral("m"));
+    REQUIRE(defined.metersPerUnit);
+    CHECK(*defined.metersPerUnit == 1.0);
+
+    const auto unreferenced =
+        readGeoTiffMetadata(QStringLiteral("dem-no-reference.tif"));
+    REQUIRE(std::holds_alternative<GeoTiffMetadata>(unreferenced));
+    const auto &unknown = std::get<GeoTiffMetadata>(unreferenced).elevationUnit;
+    CHECK(unknown.source.isEmpty());
+    CHECK_FALSE(unknown.metersPerUnit);
+}
