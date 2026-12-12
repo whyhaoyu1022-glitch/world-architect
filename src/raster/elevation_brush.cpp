@@ -52,4 +52,16 @@ std::vector<ElevationEdit> lowerElevation(RasterSize size, BrushFootprint brush,
                       });
 }
 
+std::vector<ElevationEdit> flattenElevation(RasterSize size,
+                                            BrushFootprint brush,
+                                            double targetMeters,
+                                            const BrushSamples &read) {
+    if (!std::isfinite(targetMeters)) {
+        return {};
+    }
+    return buildEdits(size, brush, read,
+                      [targetMeters](GridCell, double value, double weight) {
+                          return std::lerp(value, targetMeters, weight);
+                      });
+}
 } // namespace world_architect::raster

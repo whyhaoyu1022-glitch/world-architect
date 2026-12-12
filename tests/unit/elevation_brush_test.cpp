@@ -32,3 +32,14 @@ TEST_CASE("Lowering positive and negative terrain preserves the exterior",
     const std::array<double, 6> expected{7, 6, -2, -4, 6, 9};
     CHECK(pixels == expected);
 }
+
+TEST_CASE("Flattening reaches the target with a linear shoulder",
+          "[brush-flatten]") {
+    const std::array<double, 5> pixels{1, -4, 0, 12, 5};
+    const auto edits =
+        flattenElevation({5, 1}, {{2, 0}, 2}, 8,
+                         [&](GridCell cell) { return pixels.at(cell.column); });
+    const std::vector<ElevationEdit> expected{
+        {{1, 0}, -4, 2}, {{2, 0}, 0, 8}, {{3, 0}, 12, 10}};
+    CHECK(edits == expected);
+}
