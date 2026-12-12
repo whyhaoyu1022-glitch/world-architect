@@ -1,5 +1,6 @@
 #include "project_dialogs.h"
 
+#include <QAbstractButton>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFileDialog>
@@ -7,6 +8,7 @@
 #include <QHBoxLayout>
 #include <QInputDialog>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QStandardPaths>
 
@@ -99,6 +101,28 @@ std::optional<QString> requestProjectName(QWidget &parent,
         return std::nullopt;
     }
     return dialog.textValue();
+}
+
+UnsavedProjectChoice requestUnsavedProjectChoice(QWidget &parent) {
+    QMessageBox dialog(QMessageBox::Question, QStringLiteral("未保存的修改"),
+                       QStringLiteral("是否保存当前项目的修改？"),
+                       QMessageBox::Save | QMessageBox::Discard |
+                           QMessageBox::Cancel,
+                       &parent);
+    dialog.setObjectName(QStringLiteral("unsavedProjectDialog"));
+    dialog.button(QMessageBox::Save)->setText(QStringLiteral("保存"));
+    dialog.button(QMessageBox::Discard)->setText(QStringLiteral("放弃"));
+    dialog.button(QMessageBox::Cancel)->setText(QStringLiteral("取消"));
+    dialog.setDefaultButton(QMessageBox::Cancel);
+    dialog.setEscapeButton(QMessageBox::Cancel);
+    switch (dialog.exec()) {
+    case QMessageBox::Save:
+        return UnsavedProjectChoice::save;
+    case QMessageBox::Discard:
+        return UnsavedProjectChoice::discard;
+    default:
+        return UnsavedProjectChoice::cancel;
+    }
 }
 
 } // namespace world_architect::ui
