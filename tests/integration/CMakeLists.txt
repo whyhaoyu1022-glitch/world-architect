@@ -35,6 +35,19 @@ set_tests_properties(integration.proj.offline_runtime PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
 )
 
+add_executable(world_architect_project_crs_tests project_crs_test.cpp)
+target_link_libraries(world_architect_project_crs_tests PRIVATE
+    world_architect_proj world_architect_storage Catch2::Catch2WithMain
+)
+add_dependencies(world_architect_project_crs_tests world_architect_proj_assets)
+add_test(NAME integration.proj.project_crs COMMAND world_architect_project_crs_tests "[project-crs]")
+set_tests_properties(integration.proj.project_crs PROPERTIES
+    TIMEOUT 20
+    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    ENVIRONMENT "WORLD_ARCHITECT_PROJ_RESOURCES=${WORLD_ARCHITECT_PROJ_STAGE}"
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
+)
+
 add_executable(world_architect_manifest_tests project_manifest_test.cpp)
 target_link_libraries(world_architect_manifest_tests PRIVATE world_architect_storage Catch2::Catch2)
 target_compile_definitions(world_architect_manifest_tests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)

@@ -1,8 +1,11 @@
 find_package(PROJ 9.6.2 EXACT CONFIG REQUIRED)
 
-add_library(world_architect_proj STATIC proj_runtime.cpp proj_runtime.h proj_context.h)
+add_library(world_architect_proj STATIC
+    proj_runtime.cpp proj_runtime.h proj_context.h
+    project_crs.cpp project_crs.h
+)
 target_include_directories(world_architect_proj PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(world_architect_proj PRIVATE PROJ::proj)
+target_link_libraries(world_architect_proj PUBLIC world_architect_domain PRIVATE PROJ::proj)
 
 set(WORLD_ARCHITECT_PROJ_STAGE "${CMAKE_BINARY_DIR}/proj-runtime/$<CONFIG>")
 set(WORLD_ARCHITECT_PROJ_STAGE "${WORLD_ARCHITECT_PROJ_STAGE}" PARENT_SCOPE)
