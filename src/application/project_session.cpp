@@ -46,6 +46,7 @@ ProjectSession::create(const QString &parentDirectory, const QString &name) {
     }
 
     current_ = OpenProject{std::move(directory), std::move(manifest)};
+    savedName_ = current_->manifest.name;
     return std::nullopt;
 }
 
@@ -60,6 +61,7 @@ std::optional<ProjectError> ProjectSession::open(const QString &directory) {
     current_ =
         OpenProject{QDir(directory).absolutePath(),
                     std::get<domain::ProjectManifest>(std::move(opened))};
+    savedName_ = current_->manifest.name;
     return std::nullopt;
 }
 
@@ -75,7 +77,7 @@ std::optional<ProjectError> ProjectSession::rename(const QString &name) {
     return std::nullopt;
 }
 
-std::optional<ProjectError> ProjectSession::save() const {
+std::optional<ProjectError> ProjectSession::save() {
     if (!current_) {
         return ProjectError{ProjectErrorCode::noCurrentProject};
     }
@@ -83,7 +85,12 @@ std::optional<ProjectError> ProjectSession::save() const {
                                                         current_->manifest)) {
         return ProjectError{ProjectErrorCode::manifestError, *error};
     }
+    savedName_ = current_->manifest.name;
     return std::nullopt;
+}
+
+bool ProjectSession::hasUnsavedChanges() const {
+    return current_ && current_->manifest.name != savedName_;
 }
 
 } // namespace world_architect::application

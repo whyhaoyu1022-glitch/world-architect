@@ -27,13 +27,15 @@ class ProjectSession {
     create(const QString &parentDirectory, const QString &name);
     [[nodiscard]] std::optional<ProjectError> open(const QString &directory);
     [[nodiscard]] std::optional<ProjectError> rename(const QString &name);
-    [[nodiscard]] std::optional<ProjectError> save() const;
+    [[nodiscard]] std::optional<ProjectError> save();
+    [[nodiscard]] bool hasUnsavedChanges() const;
     [[nodiscard]] const std::optional<OpenProject> &current() const noexcept {
         return current_;
     }
 
   private:
     std::optional<OpenProject> current_;
+    QString savedName_;
 };
 
 } // namespace world_architect::application

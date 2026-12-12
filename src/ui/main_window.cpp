@@ -2,11 +2,14 @@
 #include "map_canvas.h"
 #include "task_panel.h"
 
+#include <QCloseEvent>
 #include <QDockWidget>
 #include <QLabel>
 #include <QMenu>
 #include <QMenuBar>
 #include <QStatusBar>
+
+#include <utility>
 
 namespace world_architect::ui {
 
@@ -63,6 +66,18 @@ void MainWindow::setSelectedObjectId(const QUuid &id) {
 
 void MainWindow::showTaskUpdate(const TaskUpdate &update) {
     taskPanel_->showUpdate(update);
+}
+
+void MainWindow::setCloseGuard(std::function<bool()> guard) {
+    closeGuard_ = std::move(guard);
+}
+
+void MainWindow::closeEvent(QCloseEvent *event) {
+    if (closeGuard_ && !closeGuard_()) {
+        event->ignore();
+        return;
+    }
+    QMainWindow::closeEvent(event);
 }
 
 } // namespace world_architect::ui

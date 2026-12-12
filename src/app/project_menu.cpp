@@ -62,10 +62,38 @@ void installProjectMenu(ui::MainWindow &window,
     };
     refresh();
 
+    const auto persist = [&window, &session] {
+        if (session.save()) {
+            ui::showErrorDialog(
+                window,
+                QStringLiteral(
+                    "无法保存项目。请检查目录权限和项目文件占用情况。"));
+            return false;
+        }
+        window.statusBar()->showMessage(QStringLiteral("项目已保存"), 3000);
+        return true;
+    };
+    const auto mayLeaveProject = [&window, &session, persist] {
+        if (!session.hasUnsavedChanges()) {
+            return true;
+        }
+        switch (ui::requestUnsavedProjectChoice(window)) {
+        case ui::UnsavedProjectChoice::save:
+            return persist();
+        case ui::UnsavedProjectChoice::discard:
+            return true;
+        case ui::UnsavedProjectChoice::cancel:
+            return false;
+        }
+        return false;
+    };
+    window.setCloseGuard(mayLeaveProject);
+
     QObject::connect(
-        create, &QAction::triggered, &window, [&window, &session, refresh] {
+        create, &QAction::triggered, &window,
+        [&window, &session, refresh, mayLeaveProject] {
             const auto request = ui::requestNewProject(window);
-            if (!request) {
+            if (!request || !mayLeaveProject()) {
                 return;
             }
             if (const auto error =
@@ -77,9 +105,10 @@ void installProjectMenu(ui::MainWindow &window,
         });
 
     QObject::connect(
-        open, &QAction::triggered, &window, [&window, &session, refresh] {
+        open, &QAction::triggered, &window,
+        [&window, &session, refresh, mayLeaveProject] {
             const auto directory = ui::requestOpenProject(window);
-            if (!directory) {
+            if (!directory || !mayLeaveProject()) {
                 return;
             }
             if (session.open(*directory)) {
@@ -108,16 +137,7 @@ void installProjectMenu(ui::MainWindow &window,
             }
         });
 
-    QObject::connect(save, &QAction::triggered, &window, [&window, &session] {
-        if (session.save()) {
-            ui::showErrorDialog(
-                window,
-                QStringLiteral(
-                    "无法保存项目。请检查目录权限和项目文件占用情况。"));
-            return;
-        }
-        window.statusBar()->showMessage(QStringLiteral("项目已保存"), 3000);
-    });
+    QObject::connect(save, &QAction::triggered, &window, persist);
 }
 
 } // namespace world_architect::app

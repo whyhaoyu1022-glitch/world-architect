@@ -10,6 +10,7 @@
 #include <QFile>
 #include <QInputDialog>
 #include <QLineEdit>
+#include <QLockFile>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QTemporaryDir>
@@ -22,6 +23,80 @@ class ProjectMenuTest final : public QObject {
     Q_OBJECT
 
   private slots:
+    void protectsUnsavedChanges_data() {
+        QTest::addColumn<int>("choice");
+        QTest::addColumn<bool>("blockedSave");
+        QTest::newRow("save") << int(QMessageBox::Save) << false;
+        QTest::newRow("discard") << int(QMessageBox::Discard) << false;
+        QTest::newRow("cancel") << int(QMessageBox::Cancel) << false;
+        QTest::newRow("save fails") << int(QMessageBox::Save) << true;
+    }
+
+    void protectsUnsavedChanges() {
+        QFETCH(int, choice);
+        QFETCH(bool, blockedSave);
+        const QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        application::ProjectSession session;
+        const auto previousName = QStringLiteral("已保存名称");
+        const auto editedName = QStringLiteral("未保存名称");
+        QVERIFY(!session.create(temporary.path(), previousName));
+        const auto directory = session.current()->directory;
+        const auto projectId = session.current()->manifest.id;
+        QVERIFY(!session.rename(editedName));
+        QVERIFY(session.hasUnsavedChanges());
+        QLockFile lock(
+            QDir(directory).filePath(QStringLiteral("project.json.lock")));
+        if (blockedSave) {
+            QVERIFY(lock.tryLock(0));
+        }
+
+        ui::MainWindow window;
+        app::installProjectMenu(window, session);
+        window.show();
+        int choicePrompts = 0;
+        bool saveErrorShown = false;
+        QTimer responder;
+        connect(&responder, &QTimer::timeout, [&] {
+            auto *message =
+                qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+            if (!message) {
+                return;
+            }
+            if (message->objectName() ==
+                QStringLiteral("unsavedProjectDialog")) {
+                ++choicePrompts;
+                message
+                    ->button(static_cast<QMessageBox::StandardButton>(choice))
+                    ->click();
+            } else {
+                saveErrorShown =
+                    message->text().contains(QStringLiteral("无法保存项目"));
+                message->done(QMessageBox::Ok);
+            }
+        });
+        responder.start(10);
+        const bool closed = window.close();
+        responder.stop();
+
+        const bool staysOpen = choice == QMessageBox::Cancel || blockedSave;
+        const bool saved = choice == QMessageBox::Save && !blockedSave;
+        QCOMPARE(choicePrompts, 1);
+        QCOMPARE(closed, !staysOpen);
+        QCOMPARE(window.isVisible(), staysOpen);
+        QCOMPARE(saveErrorShown, blockedSave);
+        QCOMPARE(session.hasUnsavedChanges(), !saved);
+        QCOMPARE(session.current()->manifest.name, editedName);
+        if (staysOpen) {
+            QVERIFY(window.windowTitle().contains(editedName));
+        }
+        const auto onDisk = storage::loadProjectManifest(directory);
+        QVERIFY(std::holds_alternative<domain::ProjectManifest>(onDisk));
+        QCOMPARE(std::get<domain::ProjectManifest>(onDisk).name,
+                 saved ? editedName : previousName);
+        QCOMPARE(std::get<domain::ProjectManifest>(onDisk).id, projectId);
+    }
+
     void savesAndReopensRenamedProject() {
         const QTemporaryDir temporary;
         QVERIFY(temporary.isValid());
