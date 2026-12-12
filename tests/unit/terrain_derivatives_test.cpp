@@ -41,3 +41,27 @@ TEST_CASE("Slope in degrees includes edges of a non-square metric grid",
     CHECK_FALSE(terrainDerivatives(grid, {1, 1}, hole));
     CHECK_FALSE(terrainDerivatives(grid, {1, 0}, hole));
 }
+
+TEST_CASE("Aspect is clockwise downhill from north and undefined on flats",
+          "[terrain-aspect]") {
+    const auto level = terrainDerivatives(grid, {1, 1}, flat);
+    REQUIRE(level);
+    CHECK_FALSE(level->aspectDegrees);
+    const auto diagonal = terrainDerivatives(grid, {0, 2}, plane);
+    REQUIRE(diagonal);
+    REQUIRE(diagonal->aspectDegrees);
+    CHECK(std::abs(*diagonal->aspectDegrees - 323.130102354156) < 1e-10);
+    const std::array<ElevationMeters, 4> slopes{
+        [](raster::GridCell c) { return c.row; },
+        [](raster::GridCell c) { return -c.column; },
+        [](raster::GridCell c) { return -c.row; },
+        [](raster::GridCell c) { return c.column; }};
+    int expected = 0;
+    for (const auto &read : slopes) {
+        const auto cardinal = terrainDerivatives(grid, {1, 1}, read);
+        REQUIRE(cardinal);
+        REQUIRE(cardinal->aspectDegrees);
+        CHECK(std::abs(*cardinal->aspectDegrees - expected) < 1e-10);
+        expected += 90;
+    }
+}

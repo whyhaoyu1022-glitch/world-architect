@@ -15,6 +15,7 @@ struct MetricGrid {
 
 struct TerrainDerivatives {
     double slopeDegrees;
+    std::optional<double> aspectDegrees;
 };
 
 using ElevationMeters = std::function<std::optional<double>(raster::GridCell)>;

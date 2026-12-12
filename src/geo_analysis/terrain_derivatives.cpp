@@ -40,6 +40,14 @@ terrainDerivatives(MetricGrid grid, raster::GridCell cell,
         return std::nullopt;
     }
     const double slope = std::atan(std::hypot(riseEast, riseNorth)) * toDegrees;
-    return TerrainDerivatives{slope};
+    if (riseEast == 0.0 && riseNorth == 0.0) {
+        return TerrainDerivatives{slope, std::nullopt};
+    }
+    // Downhill azimuth, clockwise from grid north.
+    double aspect = std::atan2(-riseEast, -riseNorth) * toDegrees;
+    if (aspect < 0) {
+        aspect += 360;
+    }
+    return TerrainDerivatives{slope, aspect >= 360 ? 0.0 : aspect};
 }
 } // namespace world_architect::geo_analysis
