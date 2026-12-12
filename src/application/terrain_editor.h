@@ -1,5 +1,7 @@
 #pragma once
 #include "elevation_brush.h"
+#include <map>
+#include <utility>
 
 namespace world_architect::application {
 
@@ -21,7 +23,21 @@ class TerrainEditor {
     [[nodiscard]] const std::vector<raster::ElevationEdit> &
     previewEdits() const;
 
+    bool beginStroke();
+    bool appendDab(TerrainDab dab);
+    bool endStroke();
+    void cancelStroke();
+    bool undo();
+
   private:
+    using Key = std::pair<int, int>;
+    using Stroke = std::map<Key, raster::ElevationEdit>;
+    void setElevation(Key key, double value);
+    void restore(const Stroke &stroke);
+    std::map<Key, double> changed_;
+    std::optional<Stroke> active_;
+    std::vector<Stroke> history_;
+
     using Edits = std::vector<raster::ElevationEdit>;
     [[nodiscard]] Edits calculate(TerrainDab dab) const;
     raster::RasterSize size_;

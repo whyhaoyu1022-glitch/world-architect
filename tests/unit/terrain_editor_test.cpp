@@ -44,3 +44,28 @@ TEST_CASE_METHOD(
     CHECK(checksum() == original);
     CHECK(editor.elevation({3, 0}) == 3);
 }
+
+TEST_CASE_METHOD(Terrain, "Overlapping dabs form one reversible stroke",
+                 "[brush-stroke]") {
+    CHECK_FALSE(editor.appendDab(raiseAt(1)));
+    REQUIRE(editor.beginStroke());
+    CHECK_FALSE(editor.beginStroke());
+    REQUIRE(editor.appendDab(raiseAt(1)));
+    REQUIRE(editor.appendDab(raiseAt(2)));
+    CHECK_FALSE(editor.undo());
+    REQUIRE(editor.endStroke());
+    const std::array<double, 4> raised{12, 6, 4, 5};
+    for (int x = 0; x < 4; ++x) {
+        CHECK(editor.elevation({x, 0}) == raised[x]);
+    }
+    REQUIRE(editor.undo());
+    for (int x = 0; x < 4; ++x) {
+        CHECK(editor.elevation({x, 0}) == pixels[x]);
+    }
+    CHECK_FALSE(editor.undo());
+    REQUIRE(editor.beginStroke());
+    REQUIRE(editor.appendDab(raiseAt(0)));
+    editor.cancelStroke();
+    CHECK(editor.elevation({0, 0}) == 10);
+    CHECK_FALSE(editor.undo());
+}

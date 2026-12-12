@@ -13,6 +13,10 @@ std::optional<double> TerrainEditor::elevation(raster::GridCell cell) const {
         cell.column >= size_.columns || cell.row >= size_.rows) {
         return std::nullopt;
     }
+    const auto found = changed_.find({cell.column, cell.row});
+    if (found != changed_.end()) {
+        return found->second;
+    }
     return source_(cell);
 }
 
@@ -38,4 +42,75 @@ void TerrainEditor::cancelPreview() { preview_.clear(); }
 const TerrainEditor::Edits &TerrainEditor::previewEdits() const {
     return preview_;
 }
+void TerrainEditor::setElevation(Key key, double value) {
+    if (source_({key.first, key.second}) == value) {
+        changed_.erase(key);
+    } else {
+        changed_[key] = value;
+    }
+}
+
+bool TerrainEditor::beginStroke() {
+    if (active_) {
+        return false;
+    }
+    cancelPreview();
+    active_.emplace();
+    return true;
+}
+
+bool TerrainEditor::appendDab(TerrainDab dab) {
+    if (!active_) {
+        return false;
+    }
+    cancelPreview();
+    const auto edits = calculate(dab);
+    for (const auto &edit : edits) {
+        const Key key{edit.cell.column, edit.cell.row};
+        auto it = active_->try_emplace(key, edit).first;
+        it->second.after = edit.after;
+        if (it->second.before == edit.after) {
+            active_->erase(it);
+        }
+        setElevation(key, edit.after);
+    }
+    return !edits.empty();
+}
+
+bool TerrainEditor::endStroke() {
+    if (!active_) {
+        return false;
+    }
+    cancelPreview();
+    const bool modified = !active_->empty();
+    if (modified) {
+        history_.push_back(std::move(*active_));
+    }
+    active_.reset();
+    return modified;
+}
+
+void TerrainEditor::restore(const Stroke &stroke) {
+    cancelPreview();
+    for (const auto &[key, edit] : stroke) {
+        setElevation(key, edit.before);
+    }
+}
+
+void TerrainEditor::cancelStroke() {
+    if (active_) {
+        restore(*active_);
+        active_.reset();
+    }
+}
+
+bool TerrainEditor::undo() {
+    if (active_ || history_.empty()) {
+        return false;
+    }
+    restore(history_.back());
+    history_.pop_back();
+    return true;
+}
+
 } // namespace world_architect::application
