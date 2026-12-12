@@ -6,8 +6,10 @@
 #include "project_session.h"
 
 #include <QAction>
+#include <QKeySequence>
 #include <QMenu>
 #include <QMenuBar>
+#include <QStatusBar>
 
 namespace world_architect::app {
 namespace {
@@ -21,6 +23,8 @@ QString createError(application::ProjectErrorCode error) {
     case application::ProjectErrorCode::manifestError:
         return QStringLiteral(
             "无法创建项目。请检查目录权限，或使用其他项目名称。");
+    case application::ProjectErrorCode::noCurrentProject:
+        return QStringLiteral("请先创建或打开项目。");
     }
     return {};
 }
@@ -40,34 +44,79 @@ void installProjectMenu(ui::MainWindow &window,
     bar->insertMenu(bar->actions().value(0), file);
     auto *create = file->addAction(QStringLiteral("新建项目…"));
     create->setObjectName(QStringLiteral("newProjectAction"));
-    QObject::connect(create, &QAction::triggered, &window, [&window, &session] {
-        const auto request = ui::requestNewProject(window);
-        if (!request) {
-            return;
-        }
-        if (const auto error =
-                session.create(request->parentDirectory, request->name)) {
-            ui::showErrorDialog(window, createError(error->code));
-            return;
-        }
-        displayProjectTitle(window, *session.current());
-    });
-
     auto *open = file->addAction(QStringLiteral("打开项目…"));
     open->setObjectName(QStringLiteral("openProjectAction"));
-    QObject::connect(open, &QAction::triggered, &window, [&window, &session] {
-        const auto directory = ui::requestOpenProject(window);
-        if (!directory) {
-            return;
+    auto *rename = file->addAction(QStringLiteral("重命名项目…"));
+    rename->setObjectName(QStringLiteral("renameProjectAction"));
+    auto *save = file->addAction(QStringLiteral("保存项目"));
+    save->setObjectName(QStringLiteral("saveProjectAction"));
+    save->setShortcut(QKeySequence::Save);
+
+    const auto refresh = [&window, &session, rename, save] {
+        const auto &current = session.current();
+        rename->setEnabled(current.has_value());
+        save->setEnabled(current.has_value());
+        if (current) {
+            displayProjectTitle(window, *current);
         }
-        if (session.open(*directory)) {
+    };
+    refresh();
+
+    QObject::connect(
+        create, &QAction::triggered, &window, [&window, &session, refresh] {
+            const auto request = ui::requestNewProject(window);
+            if (!request) {
+                return;
+            }
+            if (const auto error =
+                    session.create(request->parentDirectory, request->name)) {
+                ui::showErrorDialog(window, createError(error->code));
+                return;
+            }
+            refresh();
+        });
+
+    QObject::connect(
+        open, &QAction::triggered, &window, [&window, &session, refresh] {
+            const auto directory = ui::requestOpenProject(window);
+            if (!directory) {
+                return;
+            }
+            if (session.open(*directory)) {
+                ui::showErrorDialog(
+                    window,
+                    QStringLiteral(
+                        "无法打开项目。请检查项目目录及 project.json 文件。"));
+                return;
+            }
+            refresh();
+        });
+
+    QObject::connect(
+        rename, &QAction::triggered, &window, [&window, &session, refresh] {
+            if (!session.current()) {
+                return;
+            }
+            if (const auto name = ui::requestProjectName(
+                    window, session.current()->manifest.name)) {
+                if (session.rename(*name)) {
+                    ui::showErrorDialog(window,
+                                        QStringLiteral("请输入项目名称。"));
+                    return;
+                }
+                refresh();
+            }
+        });
+
+    QObject::connect(save, &QAction::triggered, &window, [&window, &session] {
+        if (session.save()) {
             ui::showErrorDialog(
                 window,
                 QStringLiteral(
-                    "无法打开项目。请检查项目目录及 project.json 文件。"));
+                    "无法保存项目。请检查目录权限和项目文件占用情况。"));
             return;
         }
-        displayProjectTitle(window, *session.current());
+        window.statusBar()->showMessage(QStringLiteral("项目已保存"), 3000);
     });
 }
 

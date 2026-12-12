@@ -16,5 +16,7 @@ struct NewProjectRequest {
 [[nodiscard]] std::optional<NewProjectRequest>
 requestNewProject(QWidget &parent);
 [[nodiscard]] std::optional<QString> requestOpenProject(QWidget &parent);
+[[nodiscard]] std::optional<QString> requestProjectName(QWidget &parent,
+                                                        const QString &name);
 
 } // namespace world_architect::ui

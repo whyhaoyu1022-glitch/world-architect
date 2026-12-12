@@ -8,7 +8,7 @@
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QFile>
-#include <QFileDialog>
+#include <QInputDialog>
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPushButton>
@@ -22,6 +22,52 @@ class ProjectMenuTest final : public QObject {
     Q_OBJECT
 
   private slots:
+    void savesAndReopensRenamedProject() {
+        const QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        application::ProjectSession session;
+        QVERIFY(!session.create(temporary.path(), QStringLiteral("原项目"))
+                     .has_value());
+        const auto original = *session.current();
+        ui::MainWindow window;
+        app::installProjectMenu(window, session);
+        window.show();
+        auto *rename =
+            window.findChild<QAction *>(QStringLiteral("renameProjectAction"));
+        auto *save =
+            window.findChild<QAction *>(QStringLiteral("saveProjectAction"));
+        QVERIFY(rename && rename->isEnabled());
+        QVERIFY(save && save->isEnabled());
+
+        const QString renamed = QStringLiteral("更新后的项目");
+        QTimer responder;
+        connect(&responder, &QTimer::timeout, [&] {
+            if (auto *dialog = qobject_cast<QInputDialog *>(
+                    QApplication::activeModalWidget())) {
+                dialog->setTextValue(renamed);
+                dialog->accept();
+            }
+        });
+        responder.start(10);
+        rename->trigger();
+        responder.stop();
+        QCOMPARE(session.current()->manifest.name, renamed);
+        const auto beforeSave =
+            storage::loadProjectManifest(original.directory);
+        QVERIFY(std::holds_alternative<domain::ProjectManifest>(beforeSave));
+        QVERIFY(std::get<domain::ProjectManifest>(beforeSave) ==
+                original.manifest);
+
+        save->trigger();
+        QVERIFY(window.close());
+        application::ProjectSession reopened;
+        QVERIFY(!reopened.open(original.directory).has_value());
+        QCOMPARE(reopened.current()->manifest.name, renamed);
+        QCOMPARE(reopened.current()->manifest.id, original.manifest.id);
+        QVERIFY(reopened.current()->manifest.planet ==
+                original.manifest.planet);
+    }
+
     void opensUnicodeProjectAndKeepsItOnFailure() {
         const QTemporaryDir temporary;
         QVERIFY(temporary.isValid());
@@ -50,12 +96,18 @@ class ProjectMenuTest final : public QObject {
         QTimer responder;
         connect(&responder, &QTimer::timeout, [&] {
             auto *modal = QApplication::activeModalWidget();
-            if (auto *dialog = qobject_cast<QFileDialog *>(modal)) {
-                dialog->selectFile(selected);
-                static_cast<QDialog *>(dialog)->accept();
-            } else if (auto *message = qobject_cast<QMessageBox *>(modal)) {
+            if (auto *message = qobject_cast<QMessageBox *>(modal)) {
                 errorText = message->text();
                 message->done(QMessageBox::Ok);
+            } else if (auto *dialog = qobject_cast<QDialog *>(modal)) {
+                auto *directory = dialog->findChild<QLineEdit *>(
+                    QStringLiteral("openProjectDirectory"));
+                if (directory) {
+                    directory->setText(selected);
+                    dialog->accept();
+                } else {
+                    dialog->reject();
+                }
             }
         });
         responder.start(10);

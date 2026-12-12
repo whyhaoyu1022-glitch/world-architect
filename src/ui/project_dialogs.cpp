@@ -5,11 +5,47 @@
 #include <QFileDialog>
 #include <QFormLayout>
 #include <QHBoxLayout>
+#include <QInputDialog>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QStandardPaths>
 
 namespace world_architect::ui {
+namespace {
+
+void addDirectoryRow(QFormLayout &form, QLineEdit &directory,
+                     const QString &label, const QString &title) {
+    auto *parent = directory.parentWidget();
+    auto *browse = new QPushButton(QStringLiteral("浏览…"), parent);
+    auto *row = new QHBoxLayout;
+    row->addWidget(&directory);
+    row->addWidget(browse);
+    form.addRow(label, row);
+    QObject::connect(
+        browse, &QPushButton::clicked, &directory, [&directory, title, parent] {
+            const auto selected = QFileDialog::getExistingDirectory(
+                parent, title, directory.text());
+            if (!selected.isEmpty()) {
+                directory.setText(selected);
+            }
+        });
+}
+
+bool acceptProjectDialog(QDialog &dialog, QFormLayout &form,
+                         const QString &action) {
+    QDialogButtonBox buttons(QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
+                             &dialog);
+    buttons.button(QDialogButtonBox::Ok)->setText(action);
+    buttons.button(QDialogButtonBox::Cancel)->setText(QStringLiteral("取消"));
+    form.addRow(&buttons);
+    QObject::connect(&buttons, &QDialogButtonBox::accepted, &dialog,
+                     &QDialog::accept);
+    QObject::connect(&buttons, &QDialogButtonBox::rejected, &dialog,
+                     &QDialog::reject);
+    return dialog.exec() == QDialog::Accepted;
+}
+
+} // namespace
 
 std::optional<NewProjectRequest> requestNewProject(QWidget &parent) {
     QDialog dialog(&parent);
@@ -25,48 +61,44 @@ std::optional<NewProjectRequest> requestNewProject(QWidget &parent) {
         QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation),
         &dialog);
     directory.setObjectName(QStringLiteral("newProjectParentDirectory"));
-    QPushButton browse(QStringLiteral("浏览…"), &dialog);
-    auto *destination = new QHBoxLayout;
-    destination->addWidget(&directory);
-    destination->addWidget(&browse);
-    form.addRow(QStringLiteral("保存到"), destination);
-    QObject::connect(&browse, &QPushButton::clicked, &dialog, [&] {
-        const auto chosen = QFileDialog::getExistingDirectory(
-            &dialog, QStringLiteral("选择项目的上级目录"), directory.text());
-        if (!chosen.isEmpty()) {
-            directory.setText(chosen);
-        }
-    });
-
-    QDialogButtonBox buttons(QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
-                             &dialog);
-    buttons.button(QDialogButtonBox::Ok)->setText(QStringLiteral("创建"));
-    buttons.button(QDialogButtonBox::Cancel)->setText(QStringLiteral("取消"));
-    form.addRow(&buttons);
-    QObject::connect(&buttons, &QDialogButtonBox::accepted, &dialog,
-                     &QDialog::accept);
-    QObject::connect(&buttons, &QDialogButtonBox::rejected, &dialog,
-                     &QDialog::reject);
+    addDirectoryRow(form, directory, QStringLiteral("保存到"),
+                    QStringLiteral("选择项目的上级目录"));
     name.setFocus();
 
-    if (dialog.exec() != QDialog::Accepted) {
+    if (!acceptProjectDialog(dialog, form, QStringLiteral("创建"))) {
         return std::nullopt;
     }
     return NewProjectRequest{directory.text(), name.text()};
 }
 
 std::optional<QString> requestOpenProject(QWidget &parent) {
-    QFileDialog dialog(&parent, QStringLiteral("打开项目"));
+    QDialog dialog(&parent);
+    dialog.setWindowTitle(QStringLiteral("打开项目"));
     dialog.setObjectName(QStringLiteral("openProjectDialog"));
-    dialog.setOption(QFileDialog::DontUseNativeDialog);
-    dialog.setFileMode(QFileDialog::Directory);
-    dialog.setLabelText(QFileDialog::Accept, QStringLiteral("打开"));
-    dialog.setLabelText(QFileDialog::Reject, QStringLiteral("取消"));
-    if (dialog.exec() != QDialog::Accepted ||
-        dialog.selectedFiles().isEmpty()) {
+    QFormLayout form(&dialog);
+    QLineEdit directory(&dialog);
+    directory.setObjectName(QStringLiteral("openProjectDirectory"));
+    addDirectoryRow(form, directory, QStringLiteral("项目目录"),
+                    QStringLiteral("选择项目目录"));
+    if (!acceptProjectDialog(dialog, form, QStringLiteral("打开"))) {
         return std::nullopt;
     }
-    return dialog.selectedFiles().first();
+    return directory.text();
+}
+
+std::optional<QString> requestProjectName(QWidget &parent,
+                                          const QString &name) {
+    QInputDialog dialog(&parent);
+    dialog.setObjectName(QStringLiteral("renameProjectDialog"));
+    dialog.setWindowTitle(QStringLiteral("重命名项目"));
+    dialog.setLabelText(QStringLiteral("项目名称"));
+    dialog.setTextValue(name);
+    dialog.setOkButtonText(QStringLiteral("确定"));
+    dialog.setCancelButtonText(QStringLiteral("取消"));
+    if (dialog.exec() != QDialog::Accepted) {
+        return std::nullopt;
+    }
+    return dialog.textValue();
 }
 
 } // namespace world_architect::ui

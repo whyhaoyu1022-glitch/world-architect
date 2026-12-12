@@ -63,4 +63,27 @@ std::optional<ProjectError> ProjectSession::open(const QString &directory) {
     return std::nullopt;
 }
 
+std::optional<ProjectError> ProjectSession::rename(const QString &name) {
+    if (!current_) {
+        return ProjectError{ProjectErrorCode::noCurrentProject};
+    }
+    const auto updated = name.trimmed();
+    if (updated.isEmpty()) {
+        return ProjectError{ProjectErrorCode::invalidName};
+    }
+    current_->manifest.name = updated;
+    return std::nullopt;
+}
+
+std::optional<ProjectError> ProjectSession::save() const {
+    if (!current_) {
+        return ProjectError{ProjectErrorCode::noCurrentProject};
+    }
+    if (const auto error = storage::saveProjectManifest(current_->directory,
+                                                        current_->manifest)) {
+        return ProjectError{ProjectErrorCode::manifestError, *error};
+    }
+    return std::nullopt;
+}
+
 } // namespace world_architect::application
