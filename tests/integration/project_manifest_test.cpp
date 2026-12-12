@@ -292,6 +292,27 @@ TEST_CASE("Updating a valid manifest retains unknown v1 members",
     CHECK_FALSE(planet.contains(QStringLiteral("created_by_template")));
 }
 
+TEST_CASE("Saving refuses a different project in an existing container",
+          "[manifest-atomic]") {
+    const QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const auto directory = root.filePath(QStringLiteral("existing.wproj"));
+    REQUIRE(QDir().mkpath(directory));
+    const auto path = manifestPath(directory);
+    const auto originalBytes = fixtureBytes();
+    writeBytes(path, originalBytes);
+    const auto original = readManifest(directory);
+    const auto other = defaultManifest();
+    REQUIRE(other.id != original.id);
+
+    const auto error = saveProjectManifest(directory, other);
+    REQUIRE(error.has_value());
+    checkError(*error, ManifestErrorCode::projectIdMismatch,
+               QStringLiteral("project_id"));
+    CHECK(readBytes(path) == originalBytes);
+    CHECK(readManifest(directory) == original);
+}
+
 TEST_CASE("Saving refuses a manifest with an unsupported or missing version",
           "[manifest-atomic]") {
     const QTemporaryDir root;

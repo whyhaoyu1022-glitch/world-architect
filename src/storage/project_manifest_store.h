@@ -14,6 +14,7 @@ enum class ManifestErrorCode {
     invalidFieldType,
     invalidFieldValue,
     unsupportedSchema,
+    projectIdMismatch,
     busy,
     writeFailed,
     commitFailed

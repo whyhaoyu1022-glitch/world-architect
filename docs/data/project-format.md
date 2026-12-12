@@ -41,6 +41,7 @@
 | `invalidJson` | 文件无法解析为根 JSON 对象。 |
 | `missingField`、`invalidFieldType`、`invalidFieldValue` | 已知字段缺失、类型不符或取值无效。错误中的 `field` 指明字段，例如 `planet.inverse_flattening`。 |
 | `unsupportedSchema` | 提供了 v1 之外的整数版本。 `field` 为 `schema_version`。 |
+| `projectIdMismatch` | 已有 v1 清单的项目 UUID 与传入项目不同。保存失败，`field` 为 `project_id`，原清单字节保持不变。 |
 | `busy` | 另一个协作写入者正在保存同一清单。 |
 | `writeFailed`、`commitFailed` | 创建目录、锁文件或暂存写入失败，或最后提交失败。 |
 

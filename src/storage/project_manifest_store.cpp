@@ -236,6 +236,10 @@ saveProjectManifest(const QString &projectDirectory,
         if (const auto *error = std::get_if<ManifestError>(&decoded)) {
             return *error;
         }
+        if (std::get<ProjectManifest>(decoded).id != manifest.id) {
+            return ManifestError{ManifestErrorCode::projectIdMismatch,
+                                 QStringLiteral("project_id")};
+        }
     }
 
     QSaveFile file(path);
