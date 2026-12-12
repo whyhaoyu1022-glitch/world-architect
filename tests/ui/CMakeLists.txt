@@ -8,3 +8,14 @@ set_tests_properties(ui.main_window PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Widgets>"
     ENVIRONMENT "QT_QPA_PLATFORM=windows;QT_QPA_PLATFORM_PLUGIN_PATH=$<TARGET_FILE_DIR:Qt6::Widgets>/../plugins/platforms"
 )
+
+add_executable(world_architect_map_view_tests map_canvas_test.cpp)
+target_link_libraries(world_architect_map_view_tests PRIVATE world_architect_ui Qt6::Test)
+set_target_properties(world_architect_map_view_tests PROPERTIES AUTOMOC ON)
+
+add_test(NAME ui.map_canvas_resize COMMAND world_architect_map_view_tests passesResizedViewport)
+set_tests_properties(ui.map_canvas_resize PROPERTIES
+    TIMEOUT 20
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Widgets>"
+    ENVIRONMENT "QT_QPA_PLATFORM=windows;QT_QPA_PLATFORM_PLUGIN_PATH=$<TARGET_FILE_DIR:Qt6::Widgets>/../plugins/platforms"
+)
