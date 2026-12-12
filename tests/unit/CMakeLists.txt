@@ -12,3 +12,8 @@ set_tests_properties(unit.planet_definition PROPERTIES
     TIMEOUT 15
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
 )
+
+add_executable(world_architect_raster_grid_tests raster_grid_test.cpp)
+target_link_libraries(world_architect_raster_grid_tests PRIVATE world_architect_raster Catch2::Catch2WithMain)
+add_test(NAME unit.raster_grid_lookup COMMAND world_architect_raster_grid_tests "[raster-grid]")
+set_tests_properties(unit.raster_grid_lookup PROPERTIES TIMEOUT 20)
