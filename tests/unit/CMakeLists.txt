@@ -35,3 +35,7 @@ add_test(NAME unit.raster_grid_lookup COMMAND world_architect_raster_grid_tests 
 set_tests_properties(unit.raster_grid_lookup PROPERTIES TIMEOUT 20)
 add_test(NAME unit.raster_tile_index COMMAND world_architect_raster_grid_tests "[raster-tiles]")
 set_tests_properties(unit.raster_tile_index PROPERTIES TIMEOUT 20)
+
+target_sources(world_architect_brush_tests PRIVATE elevation_brush_test.cpp)
+add_test(NAME unit.brush_raise COMMAND world_architect_brush_tests "[brush-raise]")
+set_tests_properties(unit.brush_raise PROPERTIES TIMEOUT 20)
