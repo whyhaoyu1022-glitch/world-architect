@@ -13,8 +13,8 @@ jobs:
   windows-x64:
     name: Windows x64 Release
     runs-on: windows-2022
-    # The cold vcpkg GDAL build exceeded 30 minutes before CTest could start.
-    timeout-minutes: 60
+    # Cold GDAL configuration took 57 min on windows-2022 (run 48996112884).
+    timeout-minutes: 90
     env:
       VCPKG_BINARY_SOURCES: clear
 
