@@ -36,4 +36,13 @@ void visitBrushCells(RasterSize size, BrushFootprint brush,
     }
 }
 
+double linearBrushWeight(double distancePixels, double radiusPixels) {
+    if (!std::isfinite(distancePixels) || distancePixels < 0.0 ||
+        !std::isfinite(radiusPixels) || radiusPixels <= 0.0 ||
+        distancePixels >= radiusPixels) {
+        return 0.0;
+    }
+    return 1.0 - distancePixels / radiusPixels;
+}
+
 } // namespace world_architect::raster

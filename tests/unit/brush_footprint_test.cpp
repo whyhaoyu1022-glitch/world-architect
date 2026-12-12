@@ -38,3 +38,18 @@ TEST_CASE("Brush coverage clips to the raster and rejects invalid radii",
                     record);
     CHECK(cells.empty());
 }
+
+TEST_CASE(
+    "Linear brush falloff has exact center, midpoint and boundary weights",
+    "[brush-falloff]") {
+    std::vector<double> weights;
+    visitBrushCells({5, 1}, {{2, 0}, 2.0}, [&](GridCell, double distance) {
+        weights.push_back(linearBrushWeight(distance, 2.0));
+    });
+    const std::vector<double> expected{0.0, 0.5, 1.0, 0.5, 0.0};
+    CHECK(weights == expected);
+    CHECK(linearBrushWeight(3.0, 2.0) == 0.0);
+    CHECK(linearBrushWeight(0.0, 0.0) == 0.0);
+    CHECK(linearBrushWeight(std::numeric_limits<double>::quiet_NaN(), 2.0) ==
+          0.0);
+}
