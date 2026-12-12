@@ -91,3 +91,32 @@ TEST_CASE_METHOD(Terrain, "Redo restores the recorded samples in order",
     REQUIRE(editor.undo());
     CHECK(editor.elevation({2, 0}) == 0);
 }
+
+TEST_CASE_METHOD(Terrain, "Only a committed change forks terrain history",
+                 "[brush-fork]") {
+    REQUIRE(editor.beginStroke());
+    REQUIRE(editor.appendDab(raiseAt(1)));
+    REQUIRE(editor.endStroke());
+    REQUIRE(editor.undo());
+    REQUIRE(editor.beginStroke());
+    REQUIRE(editor.appendDab(raiseAt(2)));
+    CHECK_FALSE(editor.redo());
+    editor.cancelStroke();
+    REQUIRE(editor.beginStroke());
+    REQUIRE(editor.appendDab(raiseAt(0)));
+    REQUIRE(editor.appendDab({{{0, 0}, 2}, BrushMode::Lower, 4}));
+    CHECK_FALSE(editor.endStroke());
+    REQUIRE(editor.redo());
+    REQUIRE(editor.undo());
+    editor.preview(raiseAt(0));
+    REQUIRE(editor.beginStroke());
+    REQUIRE(editor.appendDab({{{3, 0}, 1}, BrushMode::Flatten, 42}));
+    REQUIRE(editor.endStroke());
+    CHECK_FALSE(editor.redo());
+    CHECK(editor.elevation({1, 0}) == 0);
+    CHECK(editor.elevation({3, 0}) == 42);
+    REQUIRE(editor.undo());
+    REQUIRE(editor.redo());
+    CHECK_FALSE(editor.redo());
+    CHECK(editor.elevation({3, 0}) == 42);
+}
