@@ -61,3 +61,69 @@ TEST_CASE("No data and source read failure remain distinct in layered queries",
     CHECK(failed.sample(0.0, 0.0) ==
           ElevationSample{ElevationSampleError::readFailed});
 }
+
+TEST_CASE("Elevation details follow the actual winning source after fallback",
+          "[elevation-query-details]") {
+    const ElevationSourceDetails fine{
+        "fine", "m", ElevationInterpolation::bilinear, "datum-A"};
+    const ElevationSourceDetails coarse{
+        "coarse", "ft_us", ElevationInterpolation::nearest, "datum-B"};
+    const ElevationLayerStack stack({
+        {80.0, [](double, double) -> ElevationSample { return 0.0; }, coarse},
+        {2.0,
+         [](double x, double) -> ElevationSample {
+             if (x < 0) {
+                 return ElevationSampleError::noData;
+             }
+             return 37.5;
+         },
+         fine},
+    });
+    const auto hit = stack.query(1, 0);
+    REQUIRE(hit.source);
+    CHECK(hit.sample == ElevationSample{37.5});
+    CHECK(hit.source->layerId == "fine");
+    CHECK(hit.resolutionMeters == 2.0);
+    CHECK(hit.source->elevationUnit == "m");
+    CHECK(hit.source->interpolation == ElevationInterpolation::bilinear);
+    const auto fallback = stack.query(-1, 0);
+    REQUIRE(fallback.source);
+    CHECK(fallback.sample == ElevationSample{0.0});
+    CHECK(fallback.source->layerId == "coarse");
+    CHECK(fallback.resolutionMeters == 80.0);
+    CHECK(fallback.source->elevationUnit == "ft_us");
+    CHECK(fallback.source->verticalDatumId == "datum-B");
+    CHECK(fallback.source->interpolation == ElevationInterpolation::nearest);
+}
+
+TEST_CASE("Query diagnostics distinguish outside, missing and failed reads",
+          "[elevation-query-details]") {
+    const ElevationSourceDetails info{"local", "m",
+                                      ElevationInterpolation::nearest, "datum"};
+    const ElevationLayerStack stack({
+        {5.0,
+         [](double x, double) -> ElevationSample {
+             if (x < 0) {
+                 return ElevationSampleError::outside;
+             }
+             if (x == 0) {
+                 return ElevationSampleError::noData;
+             }
+             return ElevationSampleError::readFailed;
+         },
+         info},
+    });
+    const auto outside = stack.query(-1, 0);
+    CHECK(outside.sample == ElevationSample{ElevationSampleError::outside});
+    CHECK_FALSE(outside.source);
+    CHECK_FALSE(outside.resolutionMeters);
+    const auto missing = stack.query(0, 0);
+    CHECK(missing.sample == ElevationSample{ElevationSampleError::noData});
+    REQUIRE(missing.source);
+    CHECK(missing.source->layerId == "local");
+    CHECK(missing.resolutionMeters == 5.0);
+    const auto failed = stack.query(1, 0);
+    CHECK(failed.sample == ElevationSample{ElevationSampleError::readFailed});
+    REQUIRE(failed.source);
+    CHECK(failed.source->layerId == "local");
+}

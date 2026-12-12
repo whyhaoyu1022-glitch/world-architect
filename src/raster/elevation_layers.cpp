@@ -20,27 +20,34 @@ ElevationLayerStack::ElevationLayerStack(
 }
 
 ElevationSample ElevationLayerStack::sample(double x, double y) const {
+    return query(x, y).sample;
+}
+
+ElevationQueryResult ElevationLayerStack::query(double x, double y) const {
+    ElevationQueryResult fallback{ElevationSampleError::outside, std::nullopt,
+                                  std::nullopt};
     if (!std::isfinite(x) || !std::isfinite(y)) {
-        return ElevationSampleError::outside;
+        return fallback;
     }
-    auto fallback = ElevationSampleError::outside;
     for (const auto &source : sources_) {
-        const auto result = source.sample(x, y);
+        auto result = source.sample(x, y);
         if (const auto *value = std::get_if<double>(&result)) {
             if (std::isfinite(*value)) {
-                return *value;
+                return {result, source.details, source.resolutionMeters};
             }
-            fallback = ElevationSampleError::noData;
-        } else {
-            switch (std::get<ElevationSampleError>(result)) {
-            case ElevationSampleError::outside:
-                break;
-            case ElevationSampleError::noData:
-                fallback = ElevationSampleError::noData;
-                break;
-            case ElevationSampleError::readFailed:
-                return ElevationSampleError::readFailed;
+            result = ElevationSampleError::noData;
+        }
+
+        switch (std::get<ElevationSampleError>(result)) {
+        case ElevationSampleError::outside:
+            break;
+        case ElevationSampleError::noData:
+            if (!fallback.resolutionMeters) {
+                fallback = {result, source.details, source.resolutionMeters};
             }
+            break;
+        case ElevationSampleError::readFailed:
+            return {result, source.details, source.resolutionMeters};
         }
     }
     return fallback;
