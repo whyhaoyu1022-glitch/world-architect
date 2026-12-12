@@ -22,3 +22,7 @@ add_test(NAME unit.latitude_validation COMMAND world_architect_geo_tests "[latit
 set_tests_properties(unit.latitude_validation PROPERTIES TIMEOUT 15)
 add_test(NAME unit.geographic_coordinate COMMAND world_architect_geo_tests "[coordinate]")
 set_tests_properties(unit.geographic_coordinate PROPERTIES TIMEOUT 15)
+
+target_sources(world_architect_geo_tests PRIVATE map_projection_test.cpp)
+add_test(NAME unit.equirectangular_forward COMMAND world_architect_geo_tests "[eqc-forward]")
+set_tests_properties(unit.equirectangular_forward PROPERTIES TIMEOUT 15)
