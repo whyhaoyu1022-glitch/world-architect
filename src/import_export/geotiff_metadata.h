@@ -48,6 +48,7 @@ enum class GeoTiffReadError {
 using GeoTiffReadResult = std::variant<GeoTiffMetadata, GeoTiffReadError>;
 using GeoTiffSampleResult = std::variant<RasterSample, GeoTiffReadError>;
 
+void configureGeoTiffRuntime(const QString &resourcesRoot);
 [[nodiscard]] GeoTiffReadResult readGeoTiffMetadata(const QString &path);
 [[nodiscard]] GeoTiffSampleResult readGeoTiffSample(const QString &path,
                                                     int column, int row);

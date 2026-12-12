@@ -1,7 +1,9 @@
 #include "geotiff_metadata.h"
 
+#include <QDir>
 #include <QFileInfo>
 
+#include <cpl_conv.h>
 #include <cpl_vsi.h>
 #include <gdal.h>
 #include <ogr_srs_api.h>
@@ -65,6 +67,21 @@ RasterElevationUnit readElevationUnit(GDALRasterBandH band) {
 }
 
 } // namespace
+
+void configureGeoTiffRuntime(const QString &resourcesRoot) {
+    const QDir root(resourcesRoot);
+    const auto proj = root.filePath(QStringLiteral("share/proj"));
+    if (QFileInfo(QDir(proj).filePath(QStringLiteral("proj.db"))).isFile()) {
+        const auto path = proj.toUtf8();
+        const char *const directories[] = {path.constData(), nullptr};
+        OSRSetPROJSearchPaths(directories);
+    }
+    const auto gdal = root.filePath(QStringLiteral("share/gdal"));
+    if (QFileInfo(gdal).isDir()) {
+        CPLSetConfigOption("GDAL_DATA", gdal.toUtf8().constData());
+    }
+    OSRSetPROJEnableNetwork(false);
+}
 
 double RasterAffine::columnResolution() const {
     return std::hypot(coefficients[1], coefficients[4]);
