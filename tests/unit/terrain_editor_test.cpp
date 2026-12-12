@@ -69,3 +69,25 @@ TEST_CASE_METHOD(Terrain, "Overlapping dabs form one reversible stroke",
     CHECK(editor.elevation({0, 0}) == 10);
     CHECK_FALSE(editor.undo());
 }
+
+TEST_CASE_METHOD(Terrain, "Redo restores the recorded samples in order",
+                 "[brush-redo]") {
+    REQUIRE(editor.beginStroke());
+    REQUIRE(editor.appendDab(raiseAt(1)));
+    REQUIRE(editor.endStroke());
+    REQUIRE(editor.beginStroke());
+    REQUIRE(editor.appendDab({{{2, 0}, 2}, BrushMode::Lower, 6}));
+    REQUIRE(editor.endStroke());
+    const std::array<double, 4> expected{12, 1, -6, 0};
+    REQUIRE(editor.undo());
+    REQUIRE(editor.undo());
+    REQUIRE(editor.redo());
+    CHECK(editor.elevation({1, 0}) == 4);
+    REQUIRE(editor.redo());
+    for (int x = 0; x < 4; ++x) {
+        CHECK(editor.elevation({x, 0}) == expected[x]);
+    }
+    CHECK_FALSE(editor.redo());
+    REQUIRE(editor.undo());
+    CHECK(editor.elevation({2, 0}) == 0);
+}

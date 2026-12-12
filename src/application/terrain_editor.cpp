@@ -85,6 +85,7 @@ bool TerrainEditor::endStroke() {
     const bool modified = !active_->empty();
     if (modified) {
         history_.push_back(std::move(*active_));
+        undone_.clear();
     }
     active_.reset();
     return modified;
@@ -109,8 +110,21 @@ bool TerrainEditor::undo() {
         return false;
     }
     restore(history_.back());
+    undone_.push_back(std::move(history_.back()));
     history_.pop_back();
     return true;
 }
 
+bool TerrainEditor::redo() {
+    if (active_ || undone_.empty()) {
+        return false;
+    }
+    cancelPreview();
+    for (const auto &[key, edit] : undone_.back()) {
+        setElevation(key, edit.after);
+    }
+    history_.push_back(std::move(undone_.back()));
+    undone_.pop_back();
+    return true;
+}
 } // namespace world_architect::application

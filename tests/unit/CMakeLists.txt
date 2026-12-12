@@ -52,3 +52,5 @@ add_test(NAME unit.brush_preview COMMAND world_architect_terrain_tests "[brush-p
 set_tests_properties(unit.brush_preview PROPERTIES TIMEOUT 20)
 add_test(NAME unit.brush_stroke COMMAND world_architect_terrain_tests "[brush-stroke]")
 set_tests_properties(unit.brush_stroke PROPERTIES TIMEOUT 20)
+add_test(NAME unit.brush_redo COMMAND world_architect_terrain_tests "[brush-redo]")
+set_tests_properties(unit.brush_redo PROPERTIES TIMEOUT 20)

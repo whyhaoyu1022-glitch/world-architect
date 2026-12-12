@@ -15,3 +15,5 @@ WA-052 采用线性衰减。半径为 r，像元中心距离为 d，权重为 ma
 应用层 TerrainEditor 使用稳定只读源。preview 每次替换上一帧的稀疏候选差异，cancelPreview 清除候选。预览不改变 elevation 查询，不生成命令。
 
 beginStroke 到 endStroke 之间连续采样，每个像元只记录首次原值与最终值，净变化为零时不建命令。cancelStroke 丢弃整笔，undo 一次还原整笔。修改值保存在内存稀疏表中。
+
+redo 逐像元写回命令保存的最终值，不重新计算笔刷。未释放笔划期间禁止撤销与重做。

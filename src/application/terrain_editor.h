@@ -28,6 +28,7 @@ class TerrainEditor {
     bool endStroke();
     void cancelStroke();
     bool undo();
+    bool redo();
 
   private:
     using Key = std::pair<int, int>;
@@ -37,6 +38,7 @@ class TerrainEditor {
     std::map<Key, double> changed_;
     std::optional<Stroke> active_;
     std::vector<Stroke> history_;
+    std::vector<Stroke> undone_;
 
     using Edits = std::vector<raster::ElevationEdit>;
     [[nodiscard]] Edits calculate(TerrainDab dab) const;
