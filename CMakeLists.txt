@@ -24,6 +24,8 @@ add_subdirectory(src/domain)
 add_subdirectory(src/geo)
 add_subdirectory(src/geo/proj)
 add_subdirectory(src/storage)
+add_subdirectory(src/geo/view)
+add_subdirectory(src/application)
 add_subdirectory(src/ui)
 add_subdirectory(src/app)
 
