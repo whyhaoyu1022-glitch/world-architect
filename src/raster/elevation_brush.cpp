@@ -64,4 +64,29 @@ std::vector<ElevationEdit> flattenElevation(RasterSize size,
                           return std::lerp(value, targetMeters, weight);
                       });
 }
+std::vector<ElevationEdit> smoothElevation(RasterSize size,
+                                           BrushFootprint brush,
+                                           const BrushSamples &read) {
+    return buildEdits(
+        size, brush, read, [&](GridCell cell, double value, double weight) {
+            double mean = value;
+            int count = 1;
+            for (int dy = -1; dy <= 1; ++dy) {
+                for (int dx = -1; dx <= 1; ++dx) {
+                    const GridCell other{cell.column + dx, cell.row + dy};
+                    if (other == cell || other.column < 0 || other.row < 0 ||
+                        other.column >= size.columns ||
+                        other.row >= size.rows) {
+                        continue;
+                    }
+                    const auto sample = read(other);
+                    if (sample && std::isfinite(*sample)) {
+                        ++count;
+                        mean = std::lerp(mean, *sample, 1.0 / count);
+                    }
+                }
+            }
+            return std::lerp(value, mean, weight);
+        });
+}
 } // namespace world_architect::raster

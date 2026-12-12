@@ -27,4 +27,7 @@ lowerElevation(RasterSize size, BrushFootprint brush, double strengthMeters,
 [[nodiscard]] std::vector<ElevationEdit>
 flattenElevation(RasterSize size, BrushFootprint brush, double targetMeters,
                  const BrushSamples &read);
+[[nodiscard]] std::vector<ElevationEdit>
+smoothElevation(RasterSize size, BrushFootprint brush,
+                const BrushSamples &read);
 } // namespace world_architect::raster

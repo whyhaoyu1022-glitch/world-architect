@@ -43,3 +43,5 @@ add_test(NAME unit.brush_lower COMMAND world_architect_brush_tests "[brush-lower
 set_tests_properties(unit.brush_lower PROPERTIES TIMEOUT 20)
 add_test(NAME unit.brush_flatten COMMAND world_architect_brush_tests "[brush-flatten]")
 set_tests_properties(unit.brush_flatten PROPERTIES TIMEOUT 20)
+add_test(NAME unit.brush_smooth COMMAND world_architect_brush_tests "[brush-smooth]")
+set_tests_properties(unit.brush_smooth PROPERTIES TIMEOUT 20)
