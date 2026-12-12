@@ -1,5 +1,6 @@
 #include "project_manifest_store.h"
 
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -7,6 +8,7 @@
 #include <QJsonObject>
 #include <QLockFile>
 #include <QSaveFile>
+#include <QTemporaryDir>
 
 #include <cmath>
 #include <utility>
@@ -25,7 +27,7 @@ bool hasProjectSuffix(const QString &directory) {
 
 using JsonReadResult = std::variant<QJsonObject, ManifestError>;
 
-JsonReadResult readJson(const QString &path) {
+JsonReadResult readJson(const QString &path, QByteArray *source = nullptr) {
     const QFileInfo info(path);
     if (!info.isFile() || info.isSymLink()) {
         return ManifestError{ManifestErrorCode::readFailed, {}};
@@ -42,6 +44,9 @@ JsonReadResult readJson(const QString &path) {
     const auto document = QJsonDocument::fromJson(bytes);
     if (!document.isObject()) {
         return ManifestError{ManifestErrorCode::invalidJson, {}};
+    }
+    if (source) {
+        *source = bytes;
     }
     return document.object();
 }
@@ -182,6 +187,23 @@ QByteArray encode(QJsonObject root, const ProjectManifest &manifest) {
     return QJsonDocument(root).toJson();
 }
 
+std::optional<ManifestError> writeAtomically(const QString &path,
+                                             const QByteArray &bytes) {
+    QSaveFile file(path);
+    file.setDirectWriteFallback(false);
+    if (!file.open(QIODevice::WriteOnly)) {
+        return ManifestError{ManifestErrorCode::writeFailed, {}};
+    }
+    if (file.write(bytes) != bytes.size()) {
+        file.cancelWriting();
+        return ManifestError{ManifestErrorCode::writeFailed, {}};
+    }
+    if (!file.commit()) {
+        return ManifestError{ManifestErrorCode::commitFailed, {}};
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
 ManifestReadResult loadProjectManifest(const QString &projectDirectory) {
@@ -225,9 +247,11 @@ saveProjectManifest(const QString &projectDirectory,
     }
 
     QJsonObject root;
+    std::optional<QTemporaryDir> backup;
     const QFileInfo existing(path);
     if (existing.exists() || existing.isSymLink()) {
-        auto json = readJson(path);
+        QByteArray previousBytes;
+        auto json = readJson(path, &previousBytes);
         if (const auto *error = std::get_if<ManifestError>(&json)) {
             return *error;
         }
@@ -236,24 +260,42 @@ saveProjectManifest(const QString &projectDirectory,
         if (const auto *error = std::get_if<ManifestError>(&decoded)) {
             return *error;
         }
-        if (std::get<ProjectManifest>(decoded).id != manifest.id) {
+        const auto &previousManifest = std::get<ProjectManifest>(decoded);
+        if (previousManifest.id != manifest.id) {
             return ManifestError{ManifestErrorCode::projectIdMismatch,
                                  QStringLiteral("project_id")};
         }
+        if (previousManifest == manifest) {
+            return std::nullopt;
+        }
+
+        const QString backups = directory.filePath(QStringLiteral("backups"));
+        const QFileInfo backupsInfo(backups);
+        if (backupsInfo.isSymLink() || !QDir().mkpath(backups)) {
+            return ManifestError{ManifestErrorCode::writeFailed,
+                                 QStringLiteral("backups")};
+        }
+        const auto timestamp = QDateTime::currentDateTimeUtc().toString(
+            QStringLiteral("yyyyMMdd-HHmmss-zzz"));
+        backup.emplace(QDir(backups).filePath(timestamp +
+                                              QStringLiteral("-XXXXXX.wproj")));
+        if (!backup->isValid()) {
+            return ManifestError{ManifestErrorCode::writeFailed,
+                                 QStringLiteral("backups")};
+        }
+        if (const auto error = writeAtomically(
+                backup->filePath(QStringLiteral("project.json")),
+                previousBytes)) {
+            return ManifestError{error->code, QStringLiteral("backups")};
+        }
     }
 
-    QSaveFile file(path);
-    file.setDirectWriteFallback(false);
-    if (!file.open(QIODevice::WriteOnly)) {
-        return ManifestError{ManifestErrorCode::writeFailed, {}};
+    if (const auto error =
+            writeAtomically(path, encode(std::move(root), manifest))) {
+        return error;
     }
-    const auto bytes = encode(std::move(root), manifest);
-    if (file.write(bytes) != bytes.size()) {
-        file.cancelWriting();
-        return ManifestError{ManifestErrorCode::writeFailed, {}};
-    }
-    if (!file.commit()) {
-        return ManifestError{ManifestErrorCode::commitFailed, {}};
+    if (backup) {
+        backup->setAutoRemove(false);
     }
     return std::nullopt;
 }
