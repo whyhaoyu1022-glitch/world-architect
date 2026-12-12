@@ -22,3 +22,11 @@ add_test(NAME unit.latitude_validation COMMAND world_architect_geo_tests "[latit
 set_tests_properties(unit.latitude_validation PROPERTIES TIMEOUT 15)
 add_test(NAME unit.geographic_coordinate COMMAND world_architect_geo_tests "[coordinate]")
 set_tests_properties(unit.geographic_coordinate PROPERTIES TIMEOUT 15)
+
+add_executable(world_architect_measurement_tests geodesic_measure_test.cpp)
+target_link_libraries(world_architect_measurement_tests PRIVATE world_architect_measurements Catch2::Catch2WithMain)
+add_test(NAME unit.geodesic_length COMMAND world_architect_measurement_tests "[geodesic-length]")
+set_tests_properties(unit.geodesic_length PROPERTIES
+    TIMEOUT 15
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
+)
