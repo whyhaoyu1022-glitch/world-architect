@@ -16,6 +16,37 @@ class MapPanelTest final : public QObject {
     Q_OBJECT
 
   private slots:
+    void showsGeographicPointer() {
+        MainWindow window;
+        window.resize(1040, 780);
+        window.show();
+        const auto *label =
+            window.findChild<QLabel *>(QStringLiteral("mapCoordinateStatus"));
+        auto *canvas = dynamic_cast<MapCanvas *>(window.centralWidget());
+        QVERIFY(label);
+        QVERIFY(canvas);
+        const QPointF center(canvas->width() / 2.0, canvas->height() / 2.0);
+        QVERIFY(center.y() > 91.0);
+        const auto movePointer = [&](QPointF position) {
+            QMouseEvent move(QEvent::MouseMove, position,
+                             QPointF(canvas->mapToGlobal(position.toPoint())),
+                             Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+            QApplication::sendEvent(canvas, &move);
+        };
+
+        movePointer(center + QPointF(25.0, -35.0));
+        QCOMPARE(label->text(),
+                 QStringLiteral("经度 25.000000°  纬度 35.000000°"));
+        movePointer(center + QPointF(0.0, -91.0));
+        QCOMPARE(label->text(), QStringLiteral("坐标 —"));
+        movePointer(center);
+        QCOMPARE(label->text(),
+                 QStringLiteral("经度 0.000000°  纬度 0.000000°"));
+        QEvent leave(QEvent::Leave);
+        QApplication::sendEvent(canvas, &leave);
+        QCOMPARE(label->text(), QStringLiteral("坐标 —"));
+    }
+
     void updatesTaskByIdentity() {
         using world_architect::ui::TaskState;
         const QUuid first(

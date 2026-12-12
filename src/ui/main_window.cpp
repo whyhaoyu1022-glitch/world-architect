@@ -6,12 +6,28 @@
 #include <QLabel>
 #include <QMenu>
 #include <QMenuBar>
+#include <QStatusBar>
 
 namespace world_architect::ui {
 
 MainWindow::MainWindow() {
     setWindowTitle(QStringLiteral("World Architect"));
-    setCentralWidget(new MapCanvas(this));
+    auto *canvas = new MapCanvas(this);
+    setCentralWidget(canvas);
+
+    auto *coordinates = new QLabel(QStringLiteral("坐标 —"), statusBar());
+    coordinates->setObjectName(QStringLiteral("mapCoordinateStatus"));
+    statusBar()->addPermanentWidget(coordinates);
+    connect(canvas, &MapCanvas::pointerCoordinateChanged, this,
+            [coordinates](
+                const std::optional<geo::GeographicCoordinate> &coordinate) {
+                coordinates->setText(
+                    coordinate
+                        ? QStringLiteral("经度 %1°  纬度 %2°")
+                              .arg(coordinate->longitudeDegrees(), 0, 'f', 6)
+                              .arg(coordinate->latitudeDegrees(), 0, 'f', 6)
+                        : QStringLiteral("坐标 —"));
+            });
 
     auto *layers = new QDockWidget(QStringLiteral("图层"), this);
     layers->setObjectName(QStringLiteral("layersDock"));

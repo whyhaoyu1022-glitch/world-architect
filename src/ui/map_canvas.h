@@ -1,5 +1,6 @@
 #pragma once
 
+#include "geographic_coordinate.h"
 #include "map_view_state.h"
 
 #include <QWidget>
@@ -19,6 +20,8 @@ class MapRenderer {
 };
 
 class MapCanvas final : public QWidget {
+    Q_OBJECT
+
   public:
     explicit MapCanvas(QWidget *parent = nullptr,
                        std::unique_ptr<MapRenderer> renderer = {},
@@ -26,12 +29,18 @@ class MapCanvas final : public QWidget {
 
     [[nodiscard]] geo::MapViewState viewState() const noexcept { return view_; }
 
+  signals:
+    void pointerCoordinateChanged(
+        const std::optional<geo::GeographicCoordinate> &coordinate);
+
   private:
     void paintEvent(QPaintEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void wheelEvent(QWheelEvent *event) override;
+    void leaveEvent(QEvent *event) override;
+    void reportPointerAt(QPointF position);
 
     std::unique_ptr<MapRenderer> renderer_;
     geo::MapViewState view_;

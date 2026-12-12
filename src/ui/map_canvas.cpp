@@ -11,7 +11,9 @@ namespace world_architect::ui {
 
 MapCanvas::MapCanvas(QWidget *parent, std::unique_ptr<MapRenderer> renderer,
                      geo::MapViewState view)
-    : QWidget(parent), renderer_(std::move(renderer)), view_(view) {}
+    : QWidget(parent), renderer_(std::move(renderer)), view_(view) {
+    setMouseTracking(true);
+}
 
 void MapCanvas::paintEvent(QPaintEvent *event) {
     QWidget::paintEvent(event);
@@ -32,6 +34,7 @@ void MapCanvas::mousePressEvent(QMouseEvent *event) {
 
 void MapCanvas::mouseMoveEvent(QMouseEvent *event) {
     if (!dragPosition_ || !event->buttons().testFlag(Qt::LeftButton)) {
+        reportPointerAt(event->position());
         QWidget::mouseMoveEvent(event);
         return;
     }
@@ -41,6 +44,7 @@ void MapCanvas::mouseMoveEvent(QMouseEvent *event) {
         update();
     }
     dragPosition_ = event->position();
+    reportPointerAt(event->position());
     event->accept();
 }
 
@@ -68,6 +72,18 @@ void MapCanvas::wheelEvent(QWheelEvent *event) {
         update();
     }
     event->accept();
+}
+
+void MapCanvas::leaveEvent(QEvent *event) {
+    emit pointerCoordinateChanged(std::nullopt);
+    QWidget::leaveEvent(event);
+}
+
+void MapCanvas::reportPointerAt(QPointF position) {
+    const geo::ViewportSize viewport{static_cast<double>(width()),
+                                     static_cast<double>(height())};
+    emit pointerCoordinateChanged(
+        geo::mapCoordinateAt(view_, viewport, {position.x(), position.y()}));
 }
 
 } // namespace world_architect::ui
