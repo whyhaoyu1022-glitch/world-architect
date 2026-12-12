@@ -41,8 +41,7 @@ TEST_CASE("GeoTIFF reports its CRS and leaves a missing CRS unknown",
     const auto referenced =
         readGeoTiffMetadata(QStringLiteral("dem-reference.tif"));
     REQUIRE(std::holds_alternative<GeoTiffMetadata>(referenced));
-    const auto &reference =
-        std::get<GeoTiffMetadata>(referenced).horizontalCrsWkt;
+    const auto &reference = std::get<GeoTiffMetadata>(referenced).crsWkt;
     REQUIRE(reference);
     CHECK(reference->startsWith(QStringLiteral("GEOGCRS[")));
     CHECK(reference->contains(QStringLiteral("ID[\"EPSG\",4326]")));
@@ -50,5 +49,19 @@ TEST_CASE("GeoTIFF reports its CRS and leaves a missing CRS unknown",
     const auto unreferenced =
         readGeoTiffMetadata(QStringLiteral("dem-no-reference.tif"));
     REQUIRE(std::holds_alternative<GeoTiffMetadata>(unreferenced));
-    CHECK_FALSE(std::get<GeoTiffMetadata>(unreferenced).horizontalCrsWkt);
+    CHECK_FALSE(std::get<GeoTiffMetadata>(unreferenced).crsWkt);
+}
+
+TEST_CASE("Non-square GeoTIFF pixels retain separate scales and row direction",
+          "[geotiff-affine]") {
+    const auto result =
+        readGeoTiffMetadata(QStringLiteral("dem-reference.tif"));
+    REQUIRE(std::holds_alternative<GeoTiffMetadata>(result));
+    const auto &affine = std::get<GeoTiffMetadata>(result).affine;
+    REQUIRE(affine);
+    const std::array<double, 6> expected{12.0, 0.25, 0.0, 55.0, 0.0, -0.5};
+    CHECK(affine->coefficients == expected);
+    CHECK(affine->columnResolution() == 0.25);
+    CHECK(affine->rowResolution() == 0.5);
+    CHECK(affine->coefficients[5] < 0.0);
 }

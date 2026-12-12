@@ -85,7 +85,9 @@ add_test(NAME integration.geotiff.dimensions
     COMMAND world_architect_geotiff_tests "[geotiff-dimensions]")
 add_test(NAME integration.geotiff.crs
     COMMAND world_architect_geotiff_tests "[geotiff-crs]")
-set_tests_properties(integration.geotiff.dimensions integration.geotiff.crs PROPERTIES
+add_test(NAME integration.geotiff.affine
+    COMMAND world_architect_geotiff_tests "[geotiff-affine]")
+set_tests_properties(integration.geotiff.dimensions integration.geotiff.crs integration.geotiff.affine PROPERTIES
     TIMEOUT 20
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
     ENVIRONMENT "PROJ_DATA=${WORLD_ARCHITECT_PROJ_STAGE}/share/proj"

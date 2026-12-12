@@ -6,6 +6,7 @@
 #include <gdal.h>
 #include <ogr_srs_api.h>
 
+#include <cmath>
 #include <memory>
 #include <mutex>
 
@@ -21,6 +22,14 @@ class ScopedGdalErrorHandler {
 };
 
 } // namespace
+
+double RasterAffine::columnResolution() const {
+    return std::hypot(coefficients[1], coefficients[4]);
+}
+
+double RasterAffine::rowResolution() const {
+    return std::hypot(coefficients[2], coefficients[5]);
+}
 
 GeoTiffReadResult readGeoTiffMetadata(const QString &path) {
     const QFileInfo source(path);
@@ -49,7 +58,8 @@ GeoTiffReadResult readGeoTiffMetadata(const QString &path) {
         dimensions.bands <= 0) {
         return GeoTiffReadError::cannotRead;
     }
-    GeoTiffMetadata metadata{.dimensions = dimensions, .horizontalCrsWkt = {}};
+    GeoTiffMetadata metadata{
+        .dimensions = dimensions, .crsWkt = {}, .affine = {}};
     if (const auto reference = GDALGetSpatialRef(dataset.get())) {
         const char *const options[] = {"FORMAT=WKT2_2019", nullptr};
         char *wkt = nullptr;
@@ -59,7 +69,12 @@ GeoTiffReadResult readGeoTiffMetadata(const QString &path) {
         if (result != OGRERR_NONE || !serialized || *serialized.get() == '\0') {
             return GeoTiffReadError::invalidSpatialReference;
         }
-        metadata.horizontalCrsWkt = QString::fromUtf8(serialized.get());
+        metadata.crsWkt = QString::fromUtf8(serialized.get());
+    }
+    RasterAffine affine{};
+    if (GDALGetGeoTransform(dataset.get(), affine.coefficients.data()) ==
+        CE_None) {
+        metadata.affine = affine;
     }
     return metadata;
 }

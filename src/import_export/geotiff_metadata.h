@@ -2,6 +2,7 @@
 
 #include <QString>
 
+#include <array>
 #include <optional>
 #include <variant>
 
@@ -14,9 +15,17 @@ struct RasterDimensions {
     bool operator==(const RasterDimensions &) const = default;
 };
 
+struct RasterAffine {
+    std::array<double, 6> coefficients;
+
+    [[nodiscard]] double columnResolution() const;
+    [[nodiscard]] double rowResolution() const;
+};
+
 struct GeoTiffMetadata {
     RasterDimensions dimensions;
-    std::optional<QString> horizontalCrsWkt;
+    std::optional<QString> crsWkt;
+    std::optional<RasterAffine> affine;
 };
 
 enum class GeoTiffReadError { cannotRead, invalidSpatialReference };
