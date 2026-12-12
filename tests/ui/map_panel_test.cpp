@@ -4,6 +4,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QDockWidget>
+#include <QLabel>
 #include <QMouseEvent>
 #include <QTest>
 
@@ -14,6 +15,24 @@ class MapPanelTest final : public QObject {
     Q_OBJECT
 
   private slots:
+    void displaysSelectedObjectIdentity() {
+        MainWindow window;
+        const auto *label = window.findChild<QLabel *>(
+            QStringLiteral("selectedObjectIdentity"));
+        QVERIFY(label);
+        QCOMPARE(label->text(), QStringLiteral("未选择对象"));
+        const QUuid first(
+            QStringLiteral("6bcfed45-c059-4ef7-995c-56dc633f3a52"));
+        const QUuid second(
+            QStringLiteral("23f15aa8-673d-48a8-9ea6-4302e0fce17e"));
+        window.setSelectedObjectId(first);
+        QCOMPARE(label->text(), first.toString(QUuid::WithoutBraces));
+        window.setSelectedObjectId(second);
+        QCOMPARE(label->text(), second.toString(QUuid::WithoutBraces));
+        window.setSelectedObjectId({});
+        QCOMPARE(label->text(), QStringLiteral("未选择对象"));
+    }
+
     void togglesLayersAtDifferentWindowSizes() {
         MainWindow window;
         window.show();
