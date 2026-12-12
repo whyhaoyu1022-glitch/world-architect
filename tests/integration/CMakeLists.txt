@@ -19,6 +19,22 @@ set_tests_properties(
     ENVIRONMENT "QT_QPA_PLATFORM=windows;QT_QPA_PLATFORM_PLUGIN_PATH=$<TARGET_FILE_DIR:Qt6::Widgets>/../plugins/platforms"
 )
 
+add_executable(world_architect_proj_probe proj_runtime_probe.cpp)
+target_link_libraries(world_architect_proj_probe PRIVATE world_architect_proj Qt6::Core)
+add_dependencies(world_architect_proj_probe world_architect_proj_assets)
+add_custom_command(TARGET world_architect_proj_probe POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "$<TARGET_FILE:world_architect_proj_probe>" "${WORLD_ARCHITECT_PROJ_STAGE}"
+    VERBATIM
+)
+add_test(NAME integration.proj.offline_runtime
+    COMMAND "${WORLD_ARCHITECT_PROJ_STAGE}/$<TARGET_FILE_NAME:world_architect_proj_probe>")
+set_tests_properties(integration.proj.offline_runtime PROPERTIES
+    TIMEOUT 20
+    ENVIRONMENT "PROJ_DATA=unavailable-proj-data;PROJ_LIB=unavailable-proj-data;PROJ_NETWORK=ON"
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
+)
+
 add_executable(world_architect_manifest_tests project_manifest_test.cpp)
 target_link_libraries(world_architect_manifest_tests PRIVATE world_architect_storage Catch2::Catch2)
 target_compile_definitions(world_architect_manifest_tests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
