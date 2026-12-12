@@ -1,0 +1,3 @@
+add_library(world_architect_map_view STATIC map_view_transform.cpp map_view_transform.h)
+target_include_directories(world_architect_map_view PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(world_architect_map_view PUBLIC world_architect_geo)

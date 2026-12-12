@@ -2,6 +2,8 @@
 
 #include "error_dialog.h"
 #include "main_window.h"
+#include "project_menu.h"
+#include "project_session.h"
 
 #include <QApplication>
 #include <QTimer>
@@ -38,7 +40,9 @@ int runApplication(const std::filesystem::path &logDirectory,
     logging::ApplicationLog log(logDirectory, std::move(debugOutput));
     log.applicationStarted();
 
+    application::ProjectSession projects;
     ui::MainWindow window;
+    installProjectMenu(window, projects);
     window.show();
     if (const auto error = log.fileError()) {
         QTimer::singleShot(0, &window, [&log, &window, error = *error] {

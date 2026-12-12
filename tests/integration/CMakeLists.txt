@@ -32,12 +32,15 @@ add_test(NAME integration.project_manifest.rejects_invalid_files
     COMMAND world_architect_manifest_tests "[manifest-invalid]")
 add_test(NAME integration.project_manifest.atomic_save
     COMMAND world_architect_manifest_tests "[manifest-atomic]")
+add_test(NAME integration.project_manifest.backup
+    COMMAND world_architect_manifest_tests "[manifest-backup]")
 
 set_tests_properties(
     integration.project_manifest.default_and_fixture
     integration.project_manifest.custom_planets
     integration.project_manifest.rejects_invalid_files
     integration.project_manifest.atomic_save
+    integration.project_manifest.backup
     PROPERTIES
     TIMEOUT 20
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"

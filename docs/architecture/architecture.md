@@ -9,6 +9,7 @@
 | `src/infrastructure/logging/` | 使用 spdlog 记录受控的应用事件与错误。文件和 Windows 调试输出共享格式。 |
 | `src/domain/` | 定义项目清单、星球模型、类地默认模板和字段校验，只依赖 Qt Core 值类型。 |
 | `src/storage/` | 将领域模型与 v1 `project.json` 映射，处理校验错误、写入锁和原子提交。存储层依赖 Domain 与 Qt Core 文件接口。 |
+| `src/geo/` | 提供双精度地理坐标和角度校验。规则见 [经纬度约定](geographic-coordinates.md)。 |
 | `tests/unit/` | 使用 Catch2 验证 x64/C++20 构建契约和星球参数校验。 |
 | `tests/ui/` | 使用 Qt Test 创建生产代码中的 `MainWindow`，验证窗口显示、关闭和事件循环退出。 |
 | `tests/integration/` | 验证生产启动与关闭、统一错误入口、项目清单读写和失败保护。 |
