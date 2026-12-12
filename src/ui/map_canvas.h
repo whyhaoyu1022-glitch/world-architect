@@ -5,6 +5,7 @@
 #include <QWidget>
 
 #include <memory>
+#include <optional>
 
 class QPainter;
 
@@ -25,9 +26,13 @@ class MapCanvas final : public QWidget {
 
   private:
     void paintEvent(QPaintEvent *event) override;
+    void mousePressEvent(QMouseEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
 
     std::unique_ptr<MapRenderer> renderer_;
     geo::MapViewState view_;
+    std::optional<QPointF> dragPosition_;
 };
 
 } // namespace world_architect::ui
