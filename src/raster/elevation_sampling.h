@@ -15,4 +15,8 @@ using ElevationReader = std::function<ElevationSample(GridCell)>;
 sampleNearestElevation(RasterSize size, const std::array<double, 6> &affine,
                        double x, double y, const ElevationReader &read);
 
+[[nodiscard]] ElevationSample
+sampleBilinearElevation(RasterSize size, const std::array<double, 6> &affine,
+                        double x, double y, const ElevationReader &read);
+
 } // namespace world_architect::raster

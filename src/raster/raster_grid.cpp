@@ -5,9 +5,9 @@
 
 namespace world_architect::raster {
 
-std::optional<GridCell> locateRasterPixel(RasterSize size,
-                                          const std::array<double, 6> &affine,
-                                          double x, double y) {
+std::optional<RasterPosition>
+locateRasterPosition(RasterSize size, const std::array<double, 6> &affine,
+                     double x, double y) {
     if (size.columns <= 0 || size.rows <= 0 || !std::isfinite(x) ||
         !std::isfinite(y) ||
         !std::ranges::all_of(affine, [](double coefficient) {
@@ -39,8 +39,19 @@ std::optional<GridCell> locateRasterPixel(RasterSize size,
           row < size.rows)) {
         return std::nullopt;
     }
-    // In coverage both indices are non-negative, so truncation equals floor.
-    return GridCell{static_cast<int>(column), static_cast<int>(row)};
+    return RasterPosition{column, row};
+}
+
+std::optional<GridCell> locateRasterPixel(RasterSize size,
+                                          const std::array<double, 6> &affine,
+                                          double x, double y) {
+    if (const auto position = locateRasterPosition(size, affine, x, y)) {
+        // In coverage both indices are non-negative, so truncation equals
+        // floor.
+        return GridCell{static_cast<int>(position->column),
+                        static_cast<int>(position->row)};
+    }
+    return std::nullopt;
 }
 
 std::optional<TileLocation> locateRasterTile(RasterSize raster, RasterSize tile,

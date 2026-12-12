@@ -24,3 +24,5 @@ add_executable(world_architect_elevation_sampling_tests elevation_sampling_test.
 target_link_libraries(world_architect_elevation_sampling_tests PRIVATE world_architect_raster Catch2::Catch2WithMain)
 add_test(NAME unit.raster_nearest_sample COMMAND world_architect_elevation_sampling_tests "[elevation-nearest]")
 set_tests_properties(unit.raster_nearest_sample PROPERTIES TIMEOUT 20)
+add_test(NAME unit.raster_bilinear_sample COMMAND world_architect_elevation_sampling_tests "[elevation-bilinear]")
+set_tests_properties(unit.raster_bilinear_sample PROPERTIES TIMEOUT 20)

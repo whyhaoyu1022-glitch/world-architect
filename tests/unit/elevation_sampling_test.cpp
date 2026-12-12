@@ -39,3 +39,41 @@ TEST_CASE("Nearest DEM samples match the five independent control points",
     check(13.0, 55.0, ElevationSampleError::outside);
     CHECK(reads == 5);
 }
+
+TEST_CASE("Bilinear elevation matches an independent plane and clamps edges",
+          "[elevation-bilinear]") {
+    constexpr RasterSize size{2, 2};
+    constexpr std::array<double, 6> affine{10.0, 2.0, 0.0, 20.0, 0.0, -2.0};
+    const ElevationReader plane = [](GridCell cell) {
+        return ElevationSample{10.0 * cell.column + 20.0 * cell.row};
+    };
+    CHECK(sampleBilinearElevation(size, affine, 12.0, 18.0, plane) ==
+          ElevationSample{15.0});
+    CHECK(sampleBilinearElevation(size, affine, 11.5, 17.5, plane) ==
+          ElevationSample{17.5});
+    CHECK(sampleBilinearElevation(size, affine, 10.0, 20.0, plane) ==
+          ElevationSample{0.0});
+    CHECK(sampleBilinearElevation(size, affine, 13.75, 16.25, plane) ==
+          ElevationSample{30.0});
+    CHECK(sampleBilinearElevation(size, affine, 14.0, 19.0, plane) ==
+          ElevationSample{ElevationSampleError::outside});
+}
+
+TEST_CASE("Bilinear elevation never treats missing neighbors as zero",
+          "[elevation-bilinear]") {
+    constexpr RasterSize size{2, 2};
+    constexpr std::array<double, 6> affine{0.0, 1.0, 0.0, 0.0, 0.0, 1.0};
+    int reads = 0;
+    const ElevationReader missing = [&reads](GridCell cell) -> ElevationSample {
+        ++reads;
+        if (cell == GridCell{0, 0}) {
+            return 60.0;
+        }
+        return ElevationSampleError::noData;
+    };
+    CHECK(sampleBilinearElevation(size, affine, 0.5, 0.5, missing) ==
+          ElevationSample{60.0});
+    CHECK(reads == 1);
+    CHECK(sampleBilinearElevation(size, affine, 1.0, 1.0, missing) ==
+          ElevationSample{ElevationSampleError::noData});
+}
