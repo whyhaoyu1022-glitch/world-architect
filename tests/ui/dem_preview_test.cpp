@@ -1,30 +1,69 @@
 #include "dem_import_menu.h"
+#include "project_session.h"
 
 #include <QAction>
 #include <QApplication>
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QDir>
+#include <QDirIterator>
 #include <QDockWidget>
 #include <QFile>
+#include <QFileInfo>
 #include <QLabel>
 #include <QMainWindow>
+#include <QMap>
 #include <QMenuBar>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
 
 using namespace world_architect;
+
+namespace {
+
+QMap<QString, QByteArray> projectSnapshot(const QString &project) {
+    const QDir root(project);
+    QMap<QString, QByteArray> snapshot;
+    QDirIterator entries(project,
+                         QDir::AllEntries | QDir::NoDotAndDotDot |
+                             QDir::Hidden | QDir::System,
+                         QDirIterator::Subdirectories);
+    while (entries.hasNext()) {
+        const auto path = entries.next();
+        const auto name = root.relativeFilePath(path);
+        if (entries.fileInfo().isDir()) {
+            snapshot.insert(name + QLatin1Char('/'), {});
+        } else {
+            QFile file(path);
+            snapshot.insert(name, file.open(QIODevice::ReadOnly)
+                                      ? file.readAll()
+                                      : QByteArray{});
+        }
+    }
+    return snapshot;
+}
+
+} // namespace
 
 class DemPreviewTest final : public QObject {
     Q_OBJECT
 
   private slots:
     void showsMetadataAndCancelsWithoutChanges() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        application::ProjectSession projects;
+        QVERIFY(!projects.create(directory.path(), QStringLiteral("原项目")));
+        const auto project = projects.current()->directory;
+        const auto projectBefore = projectSnapshot(project);
+        QVERIFY(projectBefore.contains(QStringLiteral("project.json")));
         QMainWindow window;
         window.show();
-        app::installDemImportMenu(window);
+        app::installDemImportMenu(window, projects);
         QVERIFY(window.findChild<QAction *>(
             QStringLiteral("previewDemImportAction")));
         auto *layers = new QDockWidget(QStringLiteral("图层"), &window);
@@ -71,17 +110,27 @@ class DemPreviewTest final : public QObject {
             }
         });
         responder.start(10);
-        const bool confirmed = app::showDemImportPreview(window, path);
+        const bool confirmed =
+            app::previewDemImportForProject(window, projects, path);
         responder.stop();
         QVERIFY(inspected);
         QVERIFY(!confirmed);
+        QVERIFY(!projects.pendingDemImport().has_value());
+        QCOMPARE(projectSnapshot(project), projectBefore);
         QCOMPARE(layers->widget(), existingLayers);
         QCOMPARE(existingLayers->text(), QStringLiteral("已有图层"));
         QVERIFY(source.open(QIODevice::ReadOnly));
         QCOMPARE(source.readAll(), before);
     }
 
-    void asksForMissingCrsAndElevationUnit() {
+    void validatesMissingCrsAndPassesConfirmedParametersToProject() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        application::ProjectSession projects;
+        QVERIFY(!projects.create(directory.path(), QStringLiteral("新项目")));
+        const auto project = projects.current()->directory;
+        const auto projectBefore = projectSnapshot(project);
+        const auto path = QStringLiteral("dem-no-reference.tif");
         QMainWindow window;
         window.show();
         bool inspected = false;
@@ -96,28 +145,49 @@ class DemPreviewTest final : public QObject {
                 QStringLiteral("demPreviewCrs"));
             auto *unit = dialog->findChild<QComboBox *>(
                 QStringLiteral("demPreviewUnitChoice"));
+            auto *error = dialog->findChild<QLabel *>(
+                QStringLiteral("demPreviewCrsError"));
             auto *buttons = dialog->findChild<QDialogButtonBox *>();
-            if (crs && unit && buttons) {
-                auto *confirm = buttons->button(QDialogButtonBox::Ok);
-                const bool initiallyBlocked =
-                    !confirm->isEnabled() && crs->toPlainText().isEmpty() &&
-                    crs->placeholderText().contains(QStringLiteral("请指定")) &&
-                    unit->currentIndex() == 0;
-                unit->setCurrentIndex(1);
-                const bool stillBlocked = !confirm->isEnabled();
-                crs->setPlainText(
-                    QStringLiteral("GEOGCRS[\"已明确来源的 CRS\"]"));
-                inspected =
-                    initiallyBlocked && stillBlocked && confirm->isEnabled();
+            if (!crs || !unit || !error || !buttons) {
+                dialog->reject();
+                return;
             }
-            dialog->reject();
+            auto *confirm = buttons->button(QDialogButtonBox::Ok);
+            const bool initiallyBlocked = !confirm->isEnabled() &&
+                                          crs->toPlainText().isEmpty() &&
+                                          unit->currentIndex() == 0;
+            unit->setCurrentIndex(3);
+            const bool stillBlocked = !confirm->isEnabled();
+            crs->setPlainText(QStringLiteral("无效坐标参考"));
+            confirm->click();
+            const bool rejectedMalformed =
+                dialog->isVisible() && error->isVisible() &&
+                !projects.pendingDemImport().has_value();
+            crs->setPlainText(QStringLiteral(
+                "GEOGCS[\"Manual WGS84\",DATUM[\"WGS_1984\",SPHEROID[\"WGS "
+                "84\","
+                "6378137,298.257223563]],PRIMEM[\"Greenwich\",0],"
+                "UNIT[\"degree\",0.0174532925199433]]"));
+            inspected = initiallyBlocked && stillBlocked && rejectedMalformed;
+            confirm->click();
+            if (dialog->isVisible()) {
+                dialog->reject();
+            }
         });
         responder.start(10);
-        const bool confirmed = app::showDemImportPreview(
-            window, QStringLiteral("dem-no-reference.tif"));
+        const bool confirmed =
+            app::previewDemImportForProject(window, projects, path);
         responder.stop();
         QVERIFY(inspected);
-        QVERIFY(!confirmed);
+        QVERIFY(confirmed);
+        QVERIFY(projects.pendingDemImport().has_value());
+        const auto &request = *projects.pendingDemImport();
+        QCOMPARE(request.sourcePath, QFileInfo(path).absoluteFilePath());
+        QVERIFY(request.crsWkt.startsWith(QStringLiteral("GEOGCRS[")));
+        QVERIFY(request.crsWkt.contains(QStringLiteral("Manual WGS84")));
+        QCOMPARE(request.elevationUnit, QStringLiteral("ft_us"));
+        QCOMPARE(request.metersPerUnit, 1200.0 / 3937.0);
+        QCOMPARE(projectSnapshot(project), projectBefore);
     }
 };
 

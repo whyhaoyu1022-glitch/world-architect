@@ -23,6 +23,17 @@ class ScopedGdalErrorHandler {
     ScopedGdalErrorHandler &operator=(const ScopedGdalErrorHandler &) = delete;
 };
 
+std::optional<QString> exportCrs(OGRSpatialReferenceH reference) {
+    const char *const options[] = {"FORMAT=WKT2_2019", nullptr};
+    char *wkt = nullptr;
+    const auto result = OSRExportToWktEx(reference, &wkt, options);
+    const std::unique_ptr<char, decltype(&VSIFree)> serialized(wkt, &VSIFree);
+    if (result != OGRERR_NONE || !serialized || *serialized.get() == '\0') {
+        return std::nullopt;
+    }
+    return QString::fromUtf8(serialized.get());
+}
+
 using Dataset = std::unique_ptr<void, decltype(&GDALClose)>;
 
 Dataset openGeoTiff(const QString &path) {
@@ -83,6 +94,22 @@ void configureGeoTiffRuntime(const QString &resourcesRoot) {
     OSRSetPROJEnableNetwork(false);
 }
 
+std::optional<QString> parseDemCrs(const QString &wkt) {
+    const ScopedGdalErrorHandler errorHandler;
+    const std::unique_ptr<void, decltype(&OSRDestroySpatialReference)>
+        reference(OSRNewSpatialReference(nullptr), &OSRDestroySpatialReference);
+    auto text = wkt.trimmed().toUtf8();
+    auto *cursor = text.data();
+    if (!reference || text.isEmpty() || text.contains('\0') ||
+        OSRImportFromWkt(reference.get(), &cursor) != OGRERR_NONE ||
+        *cursor != '\0' || OSRValidate(reference.get()) != OGRERR_NONE ||
+        !(OSRIsGeographic(reference.get()) ||
+          OSRIsProjected(reference.get()))) {
+        return std::nullopt;
+    }
+    return exportCrs(reference.get());
+}
+
 double RasterAffine::columnResolution() const {
     return std::hypot(coefficients[1], coefficients[4]);
 }
@@ -115,15 +142,10 @@ GeoTiffReadResult readGeoTiffMetadata(const QString &path) {
                              .elevationUnit = readElevationUnit(elevationBand),
                              .noData = readNoData(elevationBand)};
     if (const auto reference = GDALGetSpatialRef(dataset.get())) {
-        const char *const options[] = {"FORMAT=WKT2_2019", nullptr};
-        char *wkt = nullptr;
-        const auto result = OSRExportToWktEx(reference, &wkt, options);
-        const std::unique_ptr<char, decltype(&VSIFree)> serialized(wkt,
-                                                                   &VSIFree);
-        if (result != OGRERR_NONE || !serialized || *serialized.get() == '\0') {
+        metadata.crsWkt = exportCrs(reference);
+        if (!metadata.crsWkt) {
             return GeoTiffReadError::invalidSpatialReference;
         }
-        metadata.crsWkt = QString::fromUtf8(serialized.get());
     }
     RasterAffine affine{};
     if (GDALGetGeoTransform(dataset.get(), affine.coefficients.data()) ==

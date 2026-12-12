@@ -62,12 +62,15 @@ add_test(NAME integration.project_manifest.rejects_invalid_files
     COMMAND world_architect_manifest_tests "[manifest-invalid]")
 add_test(NAME integration.project_manifest.atomic_save
     COMMAND world_architect_manifest_tests "[manifest-atomic]")
+add_test(NAME integration.project_manifest.backup
+    COMMAND world_architect_manifest_tests "[manifest-backup]")
 
 set_tests_properties(
     integration.project_manifest.default_and_fixture
     integration.project_manifest.custom_planets
     integration.project_manifest.rejects_invalid_files
     integration.project_manifest.atomic_save
+    integration.project_manifest.backup
     PROPERTIES
     TIMEOUT 20
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
@@ -99,3 +102,6 @@ set_tests_properties(
     ENVIRONMENT "PROJ_DATA=${WORLD_ARCHITECT_PROJ_STAGE}/share/proj"
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
 )
+
+add_executable(world_architect_geotiff_release_probe geotiff_release_probe.cpp)
+target_link_libraries(world_architect_geotiff_release_probe PRIVATE world_architect_import_export)

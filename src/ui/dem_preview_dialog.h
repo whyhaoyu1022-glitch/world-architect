@@ -2,6 +2,7 @@
 
 #include <QString>
 
+#include <functional>
 #include <optional>
 
 class QWidget;
@@ -18,7 +19,16 @@ struct DemPreview {
     std::optional<double> noData;
 };
 
-[[nodiscard]] bool confirmDemPreview(QWidget &parent,
-                                     const DemPreview &preview);
+struct DemPreviewConfirmation {
+    QString crsWkt;
+    QString elevationUnit;
+    double metersPerUnit;
+};
+
+using DemCrsParser = std::function<std::optional<QString>(const QString &)>;
+
+[[nodiscard]] std::optional<DemPreviewConfirmation>
+confirmDemPreview(QWidget &parent, const DemPreview &preview,
+                  const DemCrsParser &parseCrs);
 
 } // namespace world_architect::ui

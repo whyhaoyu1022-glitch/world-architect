@@ -8,9 +8,22 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 
+#include <array>
+
 namespace world_architect::ui {
 
-bool confirmDemPreview(QWidget &parent, const DemPreview &preview) {
+std::optional<DemPreviewConfirmation>
+confirmDemPreview(QWidget &parent, const DemPreview &preview,
+                  const DemCrsParser &parseCrs) {
+    struct UnitChoice {
+        QString id;
+        double meters;
+    };
+    const std::array choices{
+        UnitChoice{QStringLiteral("m"), 1.0},
+        UnitChoice{QStringLiteral("ft_i"), 0.3048},
+        UnitChoice{QStringLiteral("ft_us"), 1200.0 / 3937.0},
+    };
     QDialog dialog(&parent);
     dialog.setObjectName(QStringLiteral("demPreviewDialog"));
     dialog.setWindowTitle(QStringLiteral("DEM 导入预览"));
@@ -56,6 +69,12 @@ bool confirmDemPreview(QWidget &parent, const DemPreview &preview) {
     noData.setObjectName(QStringLiteral("demPreviewNoData"));
     form.addRow(QStringLiteral("缺测值"), &noData);
 
+    QLabel crsError(
+        QStringLiteral("坐标参考无效，请输入完整的地理或投影 WKT。"), &dialog);
+    crsError.setObjectName(QStringLiteral("demPreviewCrsError"));
+    crsError.hide();
+    form.addRow(&crsError);
+
     QDialogButtonBox buttons(QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
                              &dialog);
     auto *confirm = buttons.button(QDialogButtonBox::Ok);
@@ -67,17 +86,37 @@ bool confirmDemPreview(QWidget &parent, const DemPreview &preview) {
             !crs.toPlainText().trimmed().isEmpty() &&
             (preview.metersPerUnit || unitChoice.currentIndex() > 0));
     };
-    QObject::connect(&crs, &QPlainTextEdit::textChanged, &dialog,
-                     updateConfirm);
+    QObject::connect(&crs, &QPlainTextEdit::textChanged, &dialog, [&] {
+        crsError.hide();
+        updateConfirm();
+    });
     QObject::connect(&unitChoice, &QComboBox::currentIndexChanged, &dialog,
                      updateConfirm);
-    QObject::connect(&buttons, &QDialogButtonBox::accepted, &dialog,
-                     &QDialog::accept);
+    std::optional<DemPreviewConfirmation> result;
+    QObject::connect(&buttons, &QDialogButtonBox::accepted, &dialog, [&] {
+        const auto wkt =
+            preview.crsWkt ? preview.crsWkt : parseCrs(crs.toPlainText());
+        if (!wkt) {
+            crsError.show();
+            crs.setFocus();
+            return;
+        }
+        const auto selected =
+            preview.metersPerUnit
+                ? UnitChoice{preview.sourceUnit, *preview.metersPerUnit}
+                : choices.at(
+                      static_cast<std::size_t>(unitChoice.currentIndex() - 1));
+        result = DemPreviewConfirmation{*wkt, selected.id, selected.meters};
+        dialog.accept();
+    });
     QObject::connect(&buttons, &QDialogButtonBox::rejected, &dialog,
                      &QDialog::reject);
     updateConfirm();
     dialog.resize(580, 360);
-    return dialog.exec() == QDialog::Accepted;
+    if (dialog.exec() != QDialog::Accepted) {
+        return std::nullopt;
+    }
+    return result;
 }
 
 } // namespace world_architect::ui

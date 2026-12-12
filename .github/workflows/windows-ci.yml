@@ -13,7 +13,8 @@ jobs:
   windows-x64:
     name: Windows x64 Release
     runs-on: windows-2022
-    timeout-minutes: 30
+    # The cold vcpkg GDAL build exceeded 30 minutes before CTest could start.
+    timeout-minutes: 60
     env:
       VCPKG_BINARY_SOURCES: clear
 
@@ -87,14 +88,6 @@ jobs:
           ctest --preset windows-x64-release --output-on-failure --no-tests=error `
             --output-junit "$reportDirectory/ctest-junit.xml" --output-log "$reportDirectory/ctest.log"
 
-      - name: Upload CTest reports
-        if: ${{ always() }}
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
-        with:
-          name: windows-x64-test-reports
-          path: out/build/windows-x64/reports/
-          if-no-files-found: warn
-
       - name: Stage and verify Release files
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -119,6 +112,15 @@ jobs:
             Write-Host "Verified Release file: $file"
           }
           $probe = Join-Path $stage 'world_architect_proj_probe.exe'
+          $geoTiffProbeName = 'world_architect_geotiff_release_probe.exe'
+          Copy-Item "out/build/windows-x64/tests/integration/Release/$geoTiffProbeName" $stage
+          $geoTiffProbe = Join-Path $stage $geoTiffProbeName
+          $fixtureDirectory = Join-Path $env:RUNNER_TEMP 'world-architect-geotiff-fixture'
+          New-Item -ItemType Directory -Force $fixtureDirectory | Out-Null
+          $fixture = Join-Path $fixtureDirectory 'DEM 样例.tif'
+          Copy-Item 'tests/testdata/dem/reference.tif' $fixture
+          $probeReport = Join-Path (Get-Location) 'out/build/windows-x64/reports/geotiff-release-probe.log'
+          $env:GDAL_DATA = Join-Path $env:RUNNER_TEMP 'unavailable-gdal-data'
           $env:PATH = "$env:SystemRoot/System32;$env:SystemRoot"
           $env:PROJ_DATA = Join-Path $env:RUNNER_TEMP 'unavailable-proj-data'
           $env:PROJ_LIB = $env:PROJ_DATA
@@ -126,10 +128,19 @@ jobs:
           Push-Location $env:RUNNER_TEMP
           try {
             & $probe
+            & $geoTiffProbe $fixture 2>&1 | Tee-Object -FilePath $probeReport
           } finally {
             Pop-Location
-            Remove-Item $probe
+            Remove-Item $probe, $geoTiffProbe
           }
+
+      - name: Upload CTest reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: windows-x64-test-reports
+          path: out/build/windows-x64/reports/
+          if-no-files-found: warn
 
       - name: Upload Windows Release files
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
