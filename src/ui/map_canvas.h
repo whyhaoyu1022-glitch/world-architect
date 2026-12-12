@@ -29,6 +29,7 @@ class MapCanvas final : public QWidget {
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
+    void wheelEvent(QWheelEvent *event) override;
 
     std::unique_ptr<MapRenderer> renderer_;
     geo::MapViewState view_;

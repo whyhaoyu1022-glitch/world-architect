@@ -4,6 +4,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 
+#include <cmath>
 #include <utility>
 
 namespace world_architect::ui {
@@ -49,6 +50,23 @@ void MapCanvas::mouseReleaseEvent(QMouseEvent *event) {
         return;
     }
     dragPosition_.reset();
+    event->accept();
+}
+
+void MapCanvas::wheelEvent(QWheelEvent *event) {
+    if (event->angleDelta().y() == 0) {
+        QWidget::wheelEvent(event);
+        return;
+    }
+    const auto anchor = event->position();
+    const geo::ViewportSize viewport{static_cast<double>(width()),
+                                     static_cast<double>(height())};
+    const double factor = std::pow(1.2, event->angleDelta().y() / 120.0);
+    if (const auto zoomed = geo::zoomMapView(
+            view_, viewport, {anchor.x(), anchor.y()}, factor)) {
+        view_ = *zoomed;
+        update();
+    }
     event->accept();
 }
 
