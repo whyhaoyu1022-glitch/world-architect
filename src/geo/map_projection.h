@@ -14,6 +14,8 @@ class SphericalEquirectangular {
 
     [[nodiscard]] ProjectedPosition
     project(const GeographicCoordinate &point) const noexcept;
+    [[nodiscard]] std::variant<GeographicCoordinate, ProjectionError>
+    unproject(ProjectedPosition position) const;
 
   private:
     explicit SphericalEquirectangular(double radiusMeters) noexcept;
