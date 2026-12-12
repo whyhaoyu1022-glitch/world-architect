@@ -21,6 +21,30 @@ class ScopedGdalErrorHandler {
     ScopedGdalErrorHandler &operator=(const ScopedGdalErrorHandler &) = delete;
 };
 
+using Dataset = std::unique_ptr<void, decltype(&GDALClose)>;
+
+Dataset openGeoTiff(const QString &path) {
+    const QFileInfo source(path);
+    if (!source.isFile()) {
+        return Dataset(nullptr, &GDALClose);
+    }
+
+    static std::once_flag registered;
+    std::call_once(registered, GDALAllRegister);
+    const auto filename = source.absoluteFilePath().toUtf8();
+    const char *const drivers[] = {"GTiff", nullptr};
+    return Dataset(GDALOpenEx(filename.constData(),
+                              GDAL_OF_RASTER | GDAL_OF_READONLY, drivers,
+                              nullptr, nullptr),
+                   &GDALClose);
+}
+
+std::optional<double> readNoData(GDALRasterBandH band) {
+    int isDefined = 0;
+    const auto value = GDALGetRasterNoDataValue(band, &isDefined);
+    return isDefined ? std::optional<double>(value) : std::nullopt;
+}
+
 RasterElevationUnit readElevationUnit(GDALRasterBandH band) {
     const QString source = QString::fromUtf8(GDALGetRasterUnitType(band));
     const auto name = source.trimmed().toLower();
@@ -51,21 +75,8 @@ double RasterAffine::rowResolution() const {
 }
 
 GeoTiffReadResult readGeoTiffMetadata(const QString &path) {
-    const QFileInfo source(path);
-    if (!source.isFile()) {
-        return GeoTiffReadError::cannotRead;
-    }
-
-    static std::once_flag registered;
-    std::call_once(registered, GDALAllRegister);
-    const auto filename = source.absoluteFilePath().toUtf8();
     const ScopedGdalErrorHandler errorHandler;
-    const char *const drivers[] = {"GTiff", nullptr};
-    const auto handle =
-        GDALOpenEx(filename.constData(), GDAL_OF_RASTER | GDAL_OF_READONLY,
-                   drivers, nullptr, nullptr);
-    const std::unique_ptr<void, decltype(&GDALClose)> dataset(handle,
-                                                              &GDALClose);
+    const auto dataset = openGeoTiff(path);
     if (!dataset) {
         return GeoTiffReadError::cannotRead;
     }
@@ -84,7 +95,8 @@ GeoTiffReadResult readGeoTiffMetadata(const QString &path) {
     GeoTiffMetadata metadata{.dimensions = dimensions,
                              .crsWkt = {},
                              .affine = {},
-                             .elevationUnit = readElevationUnit(elevationBand)};
+                             .elevationUnit = readElevationUnit(elevationBand),
+                             .noData = readNoData(elevationBand)};
     if (const auto reference = GDALGetSpatialRef(dataset.get())) {
         const char *const options[] = {"FORMAT=WKT2_2019", nullptr};
         char *wkt = nullptr;
@@ -102,6 +114,33 @@ GeoTiffReadResult readGeoTiffMetadata(const QString &path) {
         metadata.affine = affine;
     }
     return metadata;
+}
+
+GeoTiffSampleResult readGeoTiffSample(const QString &path, int column,
+                                      int row) {
+    const ScopedGdalErrorHandler errorHandler;
+    const auto dataset = openGeoTiff(path);
+    if (!dataset) {
+        return GeoTiffReadError::cannotRead;
+    }
+    if (column < 0 || row < 0 || column >= GDALGetRasterXSize(dataset.get()) ||
+        row >= GDALGetRasterYSize(dataset.get())) {
+        return GeoTiffReadError::outsideRaster;
+    }
+    const auto band = GDALGetRasterBand(dataset.get(), 1);
+    if (!band) {
+        return GeoTiffReadError::cannotRead;
+    }
+
+    double value = 0.0;
+    if (GDALRasterIO(band, GF_Read, column, row, 1, 1, &value, 1, 1,
+                     GDT_Float64, 0, 0) != CE_None) {
+        return GeoTiffReadError::cannotRead;
+    }
+    const auto noData = readNoData(band);
+    const bool missing = noData && (value == *noData ||
+                                    (std::isnan(value) && std::isnan(*noData)));
+    return RasterSample{missing ? std::nullopt : std::optional<double>(value)};
 }
 
 } // namespace world_architect::import_export

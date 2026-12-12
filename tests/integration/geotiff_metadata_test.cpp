@@ -83,3 +83,27 @@ TEST_CASE("GeoTIFF preserves the original elevation unit or requests one",
     CHECK(unknown.source.isEmpty());
     CHECK_FALSE(unknown.metersPerUnit);
 }
+
+TEST_CASE("GeoTIFF distinguishes valid zero and NoData in the same row",
+          "[geotiff-nodata]") {
+    const auto path = QStringLiteral("dem-reference.tif");
+    const auto metadata = readGeoTiffMetadata(path);
+    REQUIRE(std::holds_alternative<GeoTiffMetadata>(metadata));
+    const auto noData = std::get<GeoTiffMetadata>(metadata).noData;
+    REQUIRE(noData);
+    CHECK(*noData == -9999.0);
+
+    const auto zero = readGeoTiffSample(path, 2, 0);
+    REQUIRE(std::holds_alternative<RasterSample>(zero));
+    REQUIRE(std::get<RasterSample>(zero).value);
+    CHECK(*std::get<RasterSample>(zero).value == 0.0);
+
+    const auto missing = readGeoTiffSample(path, 3, 0);
+    REQUIRE(std::holds_alternative<RasterSample>(missing));
+    CHECK_FALSE(std::get<RasterSample>(missing).value);
+
+    const auto outside = readGeoTiffSample(path, 4, 0);
+    REQUIRE(std::holds_alternative<GeoTiffReadError>(outside));
+    CHECK(std::get<GeoTiffReadError>(outside) ==
+          GeoTiffReadError::outsideRaster);
+}

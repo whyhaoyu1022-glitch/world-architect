@@ -89,8 +89,10 @@ add_test(NAME integration.geotiff.affine
     COMMAND world_architect_geotiff_tests "[geotiff-affine]")
 add_test(NAME integration.geotiff.unit
     COMMAND world_architect_geotiff_tests "[geotiff-unit]")
+add_test(NAME integration.geotiff.nodata
+    COMMAND world_architect_geotiff_tests "[geotiff-nodata]")
 set_tests_properties(
-    integration.geotiff.dimensions integration.geotiff.crs integration.geotiff.affine integration.geotiff.unit
+    integration.geotiff.dimensions integration.geotiff.crs integration.geotiff.affine integration.geotiff.unit integration.geotiff.nodata
     PROPERTIES
     TIMEOUT 20
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"

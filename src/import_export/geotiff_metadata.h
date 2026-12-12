@@ -32,12 +32,24 @@ struct GeoTiffMetadata {
     std::optional<QString> crsWkt;
     std::optional<RasterAffine> affine;
     RasterElevationUnit elevationUnit;
+    std::optional<double> noData;
 };
 
-enum class GeoTiffReadError { cannotRead, invalidSpatialReference };
+struct RasterSample {
+    std::optional<double> value;
+};
+
+enum class GeoTiffReadError {
+    cannotRead,
+    invalidSpatialReference,
+    outsideRaster
+};
 
 using GeoTiffReadResult = std::variant<GeoTiffMetadata, GeoTiffReadError>;
+using GeoTiffSampleResult = std::variant<RasterSample, GeoTiffReadError>;
 
 [[nodiscard]] GeoTiffReadResult readGeoTiffMetadata(const QString &path);
+[[nodiscard]] GeoTiffSampleResult readGeoTiffSample(const QString &path,
+                                                    int column, int row);
 
 } // namespace world_architect::import_export
