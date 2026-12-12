@@ -20,3 +20,10 @@ set_tests_properties(unit.raster_elevation_grayscale PROPERTIES
     TIMEOUT 20
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Gui>"
 )
+
+target_sources(world_architect_elevation_render_tests PRIVATE elevation_layer_view_test.cpp)
+add_test(NAME unit.raster_layer_visibility COMMAND world_architect_elevation_render_tests "[elevation-layer-visibility]")
+set_tests_properties(unit.raster_layer_visibility PROPERTIES
+    TIMEOUT 20
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Gui>"
+)
