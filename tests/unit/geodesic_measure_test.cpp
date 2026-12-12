@@ -42,3 +42,18 @@ TEST_CASE(
     invalid.semiMajorAxisMeters = -1;
     CHECK_FALSE(vector::lengthMeters(invalid, arc));
 }
+
+TEST_CASE(
+    "A spherical octant has one eighth of the surface area in square metres",
+    "[geodesic-area]") {
+    const std::array ring{point(135, 0), point(-135, 0), point(0, 90)};
+    const std::array closedReverse{ring[0], ring[2], ring[1], ring[0]};
+    const auto area = vector::areaSquareMeters(sphere(), ring);
+    REQUIRE(area);
+    const auto expected = 4.0 * std::numbers::pi * 1e12 / 8.0;
+    CHECK(std::abs(*area - expected) < 0.01);
+    const auto reverse = vector::areaSquareMeters(sphere(), closedReverse);
+    REQUIRE(reverse);
+    CHECK(std::abs(*reverse - expected) < 0.01);
+    CHECK_FALSE(vector::areaSquareMeters(sphere(), std::span(ring).first(2)));
+}

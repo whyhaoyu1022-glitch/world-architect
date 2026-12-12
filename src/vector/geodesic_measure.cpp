@@ -36,4 +36,24 @@ lengthMeters(const domain::PlanetDefinition &planet,
     }
     return length;
 }
+std::optional<double>
+areaSquareMeters(const domain::PlanetDefinition &planet,
+                 std::span<const geo::GeographicCoordinate> ring) {
+    if (ring.size() < 3 || domain::invalidPlanetField(planet)) {
+        return std::nullopt;
+    }
+    const auto model = ellipsoid(planet);
+    geod_polygon polygon{};
+    geod_polygon_init(&polygon, 0);
+    for (const auto &point : ring) {
+        geod_polygon_addpoint(&model, &polygon, point.latitudeDegrees(),
+                              point.longitudeDegrees());
+    }
+    double area = 0;
+    geod_polygon_compute(&model, &polygon, 0, 1, &area, nullptr);
+    if (!std::isfinite(area)) {
+        return std::nullopt;
+    }
+    return std::abs(area);
+}
 } // namespace world_architect::vector

@@ -30,3 +30,8 @@ set_tests_properties(unit.geodesic_length PROPERTIES
     TIMEOUT 15
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
 )
+add_test(NAME unit.geodesic_area COMMAND world_architect_measurement_tests "[geodesic-area]")
+set_tests_properties(unit.geodesic_area PROPERTIES
+    TIMEOUT 15
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
+)

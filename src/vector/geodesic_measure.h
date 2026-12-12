@@ -11,4 +11,7 @@ namespace world_architect::vector {
 lengthMeters(const domain::PlanetDefinition &planet,
              std::span<const geo::GeographicCoordinate> vertices);
 
+[[nodiscard]] std::optional<double>
+areaSquareMeters(const domain::PlanetDefinition &planet,
+                 std::span<const geo::GeographicCoordinate> ring);
 } // namespace world_architect::vector
