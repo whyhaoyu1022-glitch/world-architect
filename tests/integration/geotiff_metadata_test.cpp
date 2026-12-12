@@ -107,3 +107,26 @@ TEST_CASE("GeoTIFF distinguishes valid zero and NoData in the same row",
     CHECK(std::get<GeoTiffReadError>(outside) ==
           GeoTiffReadError::outsideRaster);
 }
+
+TEST_CASE("Reading a GeoTIFF edge tile returns only valid pixels",
+          "[geotiff-edge-tile]") {
+    const auto path = QStringLiteral("dem-tiled-edge.tif");
+    const auto edge = readGeoTiffTile(path, 1, 1);
+    REQUIRE(std::holds_alternative<RasterTile>(edge));
+    const auto &partial = std::get<RasterTile>(edge);
+    CHECK(partial.columnOffset == 16);
+    CHECK(partial.rowOffset == 16);
+    CHECK(partial.columns == 3);
+    CHECK(partial.rows == 2);
+    const std::vector<double> expected{1616.0, 1617.0, 1618.0,
+                                       1716.0, 1717.0, 1718.0};
+    CHECK(partial.values == expected);
+
+    const auto first = readGeoTiffTile(path, 0, 0);
+    REQUIRE(std::holds_alternative<RasterTile>(first));
+    CHECK(std::get<RasterTile>(first).values.size() == 256);
+    const auto outside = readGeoTiffTile(path, 2, 1);
+    REQUIRE(std::holds_alternative<GeoTiffReadError>(outside));
+    CHECK(std::get<GeoTiffReadError>(outside) ==
+          GeoTiffReadError::outsideRaster);
+}

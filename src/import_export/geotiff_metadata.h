@@ -5,6 +5,7 @@
 #include <array>
 #include <optional>
 #include <variant>
+#include <vector>
 
 namespace world_architect::import_export {
 
@@ -39,6 +40,14 @@ struct RasterSample {
     std::optional<double> value;
 };
 
+struct RasterTile {
+    int columnOffset;
+    int rowOffset;
+    int columns;
+    int rows;
+    std::vector<double> values;
+};
+
 enum class GeoTiffReadError {
     cannotRead,
     invalidSpatialReference,
@@ -47,9 +56,12 @@ enum class GeoTiffReadError {
 
 using GeoTiffReadResult = std::variant<GeoTiffMetadata, GeoTiffReadError>;
 using GeoTiffSampleResult = std::variant<RasterSample, GeoTiffReadError>;
+using GeoTiffTileResult = std::variant<RasterTile, GeoTiffReadError>;
 
 [[nodiscard]] GeoTiffReadResult readGeoTiffMetadata(const QString &path);
 [[nodiscard]] GeoTiffSampleResult readGeoTiffSample(const QString &path,
                                                     int column, int row);
+[[nodiscard]] GeoTiffTileResult readGeoTiffTile(const QString &path,
+                                                int tileColumn, int tileRow);
 
 } // namespace world_architect::import_export
