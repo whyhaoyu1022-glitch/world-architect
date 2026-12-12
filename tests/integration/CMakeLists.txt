@@ -73,3 +73,16 @@ set_tests_properties(
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
 )
+
+add_executable(world_architect_geotiff_tests geotiff_metadata_test.cpp)
+target_link_libraries(world_architect_geotiff_tests PRIVATE
+    world_architect_import_export Catch2::Catch2WithMain
+)
+configure_file(../testdata/dem/reference.tif dem-reference.tif COPYONLY)
+add_test(NAME integration.geotiff.dimensions
+    COMMAND world_architect_geotiff_tests "[geotiff-dimensions]")
+set_tests_properties(integration.geotiff.dimensions PROPERTIES
+    TIMEOUT 20
+    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
+)
