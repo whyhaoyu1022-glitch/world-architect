@@ -12,3 +12,11 @@ set_tests_properties(unit.planet_definition PROPERTIES
     TIMEOUT 15
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
 )
+
+add_executable(world_architect_elevation_render_tests elevation_grayscale_test.cpp)
+target_link_libraries(world_architect_elevation_render_tests PRIVATE world_architect_rendering Catch2::Catch2WithMain)
+add_test(NAME unit.raster_elevation_grayscale COMMAND world_architect_elevation_render_tests "[elevation-grayscale]")
+set_tests_properties(unit.raster_elevation_grayscale PROPERTIES
+    TIMEOUT 20
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Gui>"
+)
