@@ -13,6 +13,16 @@ set_tests_properties(unit.planet_definition PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
 )
 
+add_executable(world_architect_geo_tests geographic_coordinate_test.cpp)
+target_link_libraries(world_architect_geo_tests PRIVATE world_architect_geo Catch2::Catch2WithMain)
+
+add_test(NAME unit.longitude_normalization COMMAND world_architect_geo_tests "[longitude]")
+set_tests_properties(unit.longitude_normalization PROPERTIES TIMEOUT 15)
+add_test(NAME unit.latitude_validation COMMAND world_architect_geo_tests "[latitude]")
+set_tests_properties(unit.latitude_validation PROPERTIES TIMEOUT 15)
+add_test(NAME unit.geographic_coordinate COMMAND world_architect_geo_tests "[coordinate]")
+set_tests_properties(unit.geographic_coordinate PROPERTIES TIMEOUT 15)
+
 add_executable(world_architect_raster_grid_tests raster_grid_test.cpp)
 target_link_libraries(world_architect_raster_grid_tests PRIVATE world_architect_raster Catch2::Catch2WithMain)
 add_test(NAME unit.raster_grid_lookup COMMAND world_architect_raster_grid_tests "[raster-grid]")
