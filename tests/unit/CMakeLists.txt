@@ -45,3 +45,8 @@ add_test(NAME unit.brush_flatten COMMAND world_architect_brush_tests "[brush-fla
 set_tests_properties(unit.brush_flatten PROPERTIES TIMEOUT 20)
 add_test(NAME unit.brush_smooth COMMAND world_architect_brush_tests "[brush-smooth]")
 set_tests_properties(unit.brush_smooth PROPERTIES TIMEOUT 20)
+
+add_executable(world_architect_terrain_tests terrain_editor_test.cpp)
+target_link_libraries(world_architect_terrain_tests PRIVATE world_architect_terrain_editor Catch2::Catch2WithMain)
+add_test(NAME unit.brush_preview COMMAND world_architect_terrain_tests "[brush-preview]")
+set_tests_properties(unit.brush_preview PROPERTIES TIMEOUT 20)
