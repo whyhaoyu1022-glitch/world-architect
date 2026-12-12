@@ -79,10 +79,15 @@ target_link_libraries(world_architect_geotiff_tests PRIVATE
     world_architect_import_export Catch2::Catch2WithMain
 )
 configure_file(../testdata/dem/reference.tif dem-reference.tif COPYONLY)
+configure_file(../testdata/dem/no-reference.tif dem-no-reference.tif COPYONLY)
+add_dependencies(world_architect_geotiff_tests world_architect_proj_assets)
 add_test(NAME integration.geotiff.dimensions
     COMMAND world_architect_geotiff_tests "[geotiff-dimensions]")
-set_tests_properties(integration.geotiff.dimensions PROPERTIES
+add_test(NAME integration.geotiff.crs
+    COMMAND world_architect_geotiff_tests "[geotiff-crs]")
+set_tests_properties(integration.geotiff.dimensions integration.geotiff.crs PROPERTIES
     TIMEOUT 20
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    ENVIRONMENT "PROJ_DATA=${WORLD_ARCHITECT_PROJ_STAGE}/share/proj"
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
 )

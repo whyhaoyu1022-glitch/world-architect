@@ -2,6 +2,7 @@
 
 #include <QString>
 
+#include <optional>
 #include <variant>
 
 namespace world_architect::import_export {
@@ -13,10 +14,15 @@ struct RasterDimensions {
     bool operator==(const RasterDimensions &) const = default;
 };
 
-enum class GeoTiffReadError { cannotRead };
+struct GeoTiffMetadata {
+    RasterDimensions dimensions;
+    std::optional<QString> horizontalCrsWkt;
+};
 
-using GeoTiffDimensions = std::variant<RasterDimensions, GeoTiffReadError>;
+enum class GeoTiffReadError { cannotRead, invalidSpatialReference };
 
-[[nodiscard]] GeoTiffDimensions readGeoTiffDimensions(const QString &path);
+using GeoTiffReadResult = std::variant<GeoTiffMetadata, GeoTiffReadError>;
+
+[[nodiscard]] GeoTiffReadResult readGeoTiffMetadata(const QString &path);
 
 } // namespace world_architect::import_export

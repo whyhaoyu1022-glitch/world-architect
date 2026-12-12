@@ -2,7 +2,9 @@
 
 #include <QFileInfo>
 
+#include <cpl_vsi.h>
 #include <gdal.h>
+#include <ogr_srs_api.h>
 
 #include <memory>
 #include <mutex>
@@ -20,7 +22,7 @@ class ScopedGdalErrorHandler {
 
 } // namespace
 
-GeoTiffDimensions readGeoTiffDimensions(const QString &path) {
+GeoTiffReadResult readGeoTiffMetadata(const QString &path) {
     const QFileInfo source(path);
     if (!source.isFile()) {
         return GeoTiffReadError::cannotRead;
@@ -47,7 +49,19 @@ GeoTiffDimensions readGeoTiffDimensions(const QString &path) {
         dimensions.bands <= 0) {
         return GeoTiffReadError::cannotRead;
     }
-    return dimensions;
+    GeoTiffMetadata metadata{.dimensions = dimensions, .horizontalCrsWkt = {}};
+    if (const auto reference = GDALGetSpatialRef(dataset.get())) {
+        const char *const options[] = {"FORMAT=WKT2_2019", nullptr};
+        char *wkt = nullptr;
+        const auto result = OSRExportToWktEx(reference, &wkt, options);
+        const std::unique_ptr<char, decltype(&VSIFree)> serialized(wkt,
+                                                                   &VSIFree);
+        if (result != OGRERR_NONE || !serialized || *serialized.get() == '\0') {
+            return GeoTiffReadError::invalidSpatialReference;
+        }
+        metadata.horizontalCrsWkt = QString::fromUtf8(serialized.get());
+    }
+    return metadata;
 }
 
 } // namespace world_architect::import_export
