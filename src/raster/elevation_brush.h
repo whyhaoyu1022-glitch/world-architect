@@ -20,4 +20,8 @@ using BrushSamples = std::function<std::optional<double>(GridCell)>;
 raiseElevation(RasterSize size, BrushFootprint brush, double strengthMeters,
                const BrushSamples &read);
 
+[[nodiscard]] std::vector<ElevationEdit>
+lowerElevation(RasterSize size, BrushFootprint brush, double strengthMeters,
+               const BrushSamples &read);
+
 } // namespace world_architect::raster

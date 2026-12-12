@@ -19,3 +19,16 @@ TEST_CASE("Raising records reversible deltas and leaves NoData intact",
     CHECK(source[2] == 0.0);
     CHECK(raiseElevation({5, 1}, {{2, 0}, 2.0}, -5.0, read).empty());
 }
+
+TEST_CASE("Lowering positive and negative terrain preserves the exterior",
+          "[brush-lower]") {
+    std::array<double, 6> pixels{7, 8, 2, -2, 6, 9};
+    const auto edits =
+        lowerElevation({6, 1}, {{2, 0}, 2}, 4,
+                       [&](GridCell cell) { return pixels.at(cell.column); });
+    REQUIRE(edits.size() == 3);
+    for (const auto &edit : edits)
+        pixels.at(edit.cell.column) = edit.after;
+    const std::array<double, 6> expected{7, 6, -2, -4, 6, 9};
+    CHECK(pixels == expected);
+}

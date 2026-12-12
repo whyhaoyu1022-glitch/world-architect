@@ -4,11 +4,13 @@
 
 namespace world_architect::raster {
 
-std::vector<ElevationEdit> raiseElevation(RasterSize size, BrushFootprint brush,
-                                          double strengthMeters,
-                                          const BrushSamples &read) {
+namespace {
+template <class Transform>
+std::vector<ElevationEdit> buildEdits(RasterSize size, BrushFootprint brush,
+                                      const BrushSamples &read,
+                                      Transform transform) {
     std::vector<ElevationEdit> edits;
-    if (!read || !std::isfinite(strengthMeters) || strengthMeters <= 0.0) {
+    if (!read) {
         return edits;
     }
     visitBrushCells(size, brush, [&](GridCell cell, double distance) {
@@ -20,12 +22,34 @@ std::vector<ElevationEdit> raiseElevation(RasterSize size, BrushFootprint brush,
         if (!before || !std::isfinite(*before)) {
             return;
         }
-        const auto after = *before + weight * strengthMeters;
+        const auto after = transform(cell, *before, weight);
         if (std::isfinite(after) && after != *before) {
             edits.push_back({cell, *before, after});
         }
     });
     return edits;
+}
+
+} // namespace
+std::vector<ElevationEdit> raiseElevation(RasterSize size, BrushFootprint brush,
+                                          double strengthMeters,
+                                          const BrushSamples &read) {
+    if (!std::isfinite(strengthMeters) || strengthMeters <= 0.0)
+        return {};
+    return buildEdits(size, brush, read,
+                      [strengthMeters](GridCell, double value, double weight) {
+                          return value + strengthMeters * weight;
+                      });
+}
+std::vector<ElevationEdit> lowerElevation(RasterSize size, BrushFootprint brush,
+                                          double strengthMeters,
+                                          const BrushSamples &read) {
+    if (!std::isfinite(strengthMeters) || strengthMeters <= 0.0)
+        return {};
+    return buildEdits(size, brush, read,
+                      [strengthMeters](GridCell, double value, double weight) {
+                          return value - strengthMeters * weight;
+                      });
 }
 
 } // namespace world_architect::raster
