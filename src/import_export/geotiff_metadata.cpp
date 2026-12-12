@@ -1,4 +1,5 @@
 #include "geotiff_metadata.h"
+#include "gdal_drivers.h"
 
 #include <QFileInfo>
 
@@ -8,7 +9,6 @@
 
 #include <cmath>
 #include <memory>
-#include <mutex>
 
 namespace world_architect::import_export {
 namespace {
@@ -29,8 +29,7 @@ Dataset openGeoTiff(const QString &path) {
         return Dataset(nullptr, &GDALClose);
     }
 
-    static std::once_flag registered;
-    std::call_once(registered, GDALAllRegister);
+    detail::registerDrivers();
     const auto filename = source.absoluteFilePath().toUtf8();
     const char *const drivers[] = {"GTiff", nullptr};
     return Dataset(GDALOpenEx(filename.constData(),
