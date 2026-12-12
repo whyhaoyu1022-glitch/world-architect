@@ -22,4 +22,8 @@ class SphericalEquirectangular {
     double radiusMeters_;
 };
 
+// EPSG:3857 display projection for WGS 84 longitude and latitude.
+[[nodiscard]] std::variant<ProjectedPosition, ProjectionError>
+projectWebMercator(const GeographicCoordinate &point) noexcept;
+
 } // namespace world_architect::geo

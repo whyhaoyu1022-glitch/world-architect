@@ -4,6 +4,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <array>
+#include <cmath>
 #include <limits>
 #include <utility>
 
@@ -98,5 +99,39 @@ TEST_CASE(
         REQUIRE(std::holds_alternative<ProjectionError>(result));
         CHECK(std::get<ProjectionError>(result) ==
               ProjectionError::outsideDomain);
+    }
+}
+
+TEST_CASE("Web Mercator projects known WGS 84 points in metres",
+          "[web-mercator]") {
+    const auto origin = projectWebMercator(point(0.0, 0.0));
+    REQUIRE(std::holds_alternative<ProjectedPosition>(origin));
+    CHECK(std::get<ProjectedPosition>(origin).eastingMeters == 0.0);
+    CHECK(std::get<ProjectedPosition>(origin).northingMeters == 0.0);
+    const auto example = projectWebMercator(point(12.0, 55.0));
+    REQUIRE(std::holds_alternative<ProjectedPosition>(example));
+    CHECK_THAT(std::get<ProjectedPosition>(example).eastingMeters,
+               Catch::Matchers::WithinAbs(1335833.8895192828, 1e-5));
+    CHECK_THAT(std::get<ProjectedPosition>(example).northingMeters,
+               Catch::Matchers::WithinAbs(7361866.113051188, 1e-5));
+}
+
+TEST_CASE(
+    "Web Mercator rejects poles and admits its square-map latitude boundaries",
+    "[web-mercator]") {
+    constexpr double edge = 85.0511287798066;
+    constexpr double halfCircumference = 20037508.342789244;
+    for (const auto sign : {-1.0, 1.0}) {
+        const auto bound = projectWebMercator(point(0.0, sign * edge));
+        REQUIRE(std::holds_alternative<ProjectedPosition>(bound));
+        CHECK_THAT(std::get<ProjectedPosition>(bound).northingMeters,
+                   Catch::Matchers::WithinAbs(sign * halfCircumference, 1e-5));
+        for (const auto latitude :
+             {sign * 90.0, sign * std::nextafter(edge, 90.0)}) {
+            const auto result = projectWebMercator(point(0.0, latitude));
+            REQUIRE(std::holds_alternative<ProjectionError>(result));
+            CHECK(std::get<ProjectionError>(result) ==
+                  ProjectionError::outsideDomain);
+        }
     }
 }

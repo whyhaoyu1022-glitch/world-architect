@@ -59,4 +59,18 @@ SphericalEquirectangular::unproject(ProjectedPosition position) const {
     return ProjectionError::outsideDomain;
 }
 
+std::variant<ProjectedPosition, ProjectionError>
+projectWebMercator(const GeographicCoordinate &point) noexcept {
+    constexpr double radiusMeters = 6378137.0;
+    constexpr double latitudeLimit = 85.0511287798066;
+    if (std::abs(point.latitudeDegrees()) > latitudeLimit) {
+        return ProjectionError::outsideDomain;
+    }
+
+    const double longitude = point.longitudeDegrees() * radiansPerDegree;
+    const double latitude = point.latitudeDegrees() * radiansPerDegree;
+    return ProjectedPosition{radiusMeters * longitude,
+                             radiusMeters * std::asinh(std::tan(latitude))};
+}
+
 } // namespace world_architect::geo

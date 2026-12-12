@@ -28,3 +28,5 @@ add_test(NAME unit.equirectangular_forward COMMAND world_architect_geo_tests "[e
 set_tests_properties(unit.equirectangular_forward PROPERTIES TIMEOUT 15)
 add_test(NAME unit.equirectangular_inverse COMMAND world_architect_geo_tests "[eqc-inverse]")
 set_tests_properties(unit.equirectangular_inverse PROPERTIES TIMEOUT 15)
+add_test(NAME unit.web_mercator_domain COMMAND world_architect_geo_tests "[web-mercator]")
+set_tests_properties(unit.web_mercator_domain PROPERTIES TIMEOUT 15)
