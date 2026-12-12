@@ -49,4 +49,18 @@ ProjectSession::create(const QString &parentDirectory, const QString &name) {
     return std::nullopt;
 }
 
+std::optional<ProjectError> ProjectSession::open(const QString &directory) {
+    if (!QDir::isAbsolutePath(directory) || !QFileInfo(directory).isDir()) {
+        return ProjectError{ProjectErrorCode::invalidDirectory};
+    }
+    auto opened = storage::loadProjectManifest(directory);
+    if (const auto *error = std::get_if<storage::ManifestError>(&opened)) {
+        return ProjectError{ProjectErrorCode::manifestError, *error};
+    }
+    current_ =
+        OpenProject{QDir(directory).absolutePath(),
+                    std::get<domain::ProjectManifest>(std::move(opened))};
+    return std::nullopt;
+}
+
 } // namespace world_architect::application

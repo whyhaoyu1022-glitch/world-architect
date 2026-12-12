@@ -42,7 +42,8 @@ target_link_libraries(world_architect_project_menu_tests PRIVATE
 set_target_properties(world_architect_project_menu_tests PROPERTIES AUTOMOC ON)
 
 add_test(NAME ui.new_project COMMAND world_architect_project_menu_tests createsNamedProjectFromMenu)
-set_tests_properties(ui.new_project PROPERTIES
+add_test(NAME ui.open_project COMMAND world_architect_project_menu_tests opensUnicodeProjectAndKeepsItOnFailure)
+set_tests_properties(ui.new_project ui.open_project PROPERTIES
     TIMEOUT 20
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Widgets>"
     ENVIRONMENT "QT_QPA_PLATFORM=windows;QT_QPA_PLATFORM_PLUGIN_PATH=$<TARGET_FILE_DIR:Qt6::Widgets>/../plugins/platforms"

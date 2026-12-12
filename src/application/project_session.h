@@ -20,6 +20,7 @@ class ProjectSession {
   public:
     [[nodiscard]] std::optional<ProjectError>
     create(const QString &parentDirectory, const QString &name);
+    [[nodiscard]] std::optional<ProjectError> open(const QString &directory);
     [[nodiscard]] const std::optional<OpenProject> &current() const noexcept {
         return current_;
     }

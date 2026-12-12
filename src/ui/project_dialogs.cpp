@@ -55,4 +55,18 @@ std::optional<NewProjectRequest> requestNewProject(QWidget &parent) {
     return NewProjectRequest{directory.text(), name.text()};
 }
 
+std::optional<QString> requestOpenProject(QWidget &parent) {
+    QFileDialog dialog(&parent, QStringLiteral("打开项目"));
+    dialog.setObjectName(QStringLiteral("openProjectDialog"));
+    dialog.setOption(QFileDialog::DontUseNativeDialog);
+    dialog.setFileMode(QFileDialog::Directory);
+    dialog.setLabelText(QFileDialog::Accept, QStringLiteral("打开"));
+    dialog.setLabelText(QFileDialog::Reject, QStringLiteral("取消"));
+    if (dialog.exec() != QDialog::Accepted ||
+        dialog.selectedFiles().isEmpty()) {
+        return std::nullopt;
+    }
+    return dialog.selectedFiles().first();
+}
+
 } // namespace world_architect::ui

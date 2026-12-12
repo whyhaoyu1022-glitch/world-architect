@@ -7,7 +7,10 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QFile>
+#include <QFileDialog>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QTest>
@@ -19,6 +22,63 @@ class ProjectMenuTest final : public QObject {
     Q_OBJECT
 
   private slots:
+    void opensUnicodeProjectAndKeepsItOnFailure() {
+        const QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        application::ProjectSession seed;
+        QVERIFY(!seed.create(temporary.path(), QStringLiteral("已知项目"))
+                     .has_value());
+        const auto previous = *seed.current();
+        const auto invalid =
+            temporary.filePath(QStringLiteral("损坏项目.wproj"));
+        QVERIFY(QDir().mkpath(invalid));
+        QFile broken(QDir(invalid).filePath(QStringLiteral("project.json")));
+        QVERIFY(broken.open(QIODevice::WriteOnly));
+        QCOMPARE(broken.write("{"), 1);
+        broken.close();
+
+        application::ProjectSession session;
+        ui::MainWindow window;
+        app::installProjectMenu(window, session);
+        window.show();
+        auto *open =
+            window.findChild<QAction *>(QStringLiteral("openProjectAction"));
+        QVERIFY(open);
+
+        QString selected = previous.directory;
+        QString errorText;
+        QTimer responder;
+        connect(&responder, &QTimer::timeout, [&] {
+            auto *modal = QApplication::activeModalWidget();
+            if (auto *dialog = qobject_cast<QFileDialog *>(modal)) {
+                dialog->selectFile(selected);
+                static_cast<QDialog *>(dialog)->accept();
+            } else if (auto *message = qobject_cast<QMessageBox *>(modal)) {
+                errorText = message->text();
+                message->done(QMessageBox::Ok);
+            }
+        });
+        responder.start(10);
+        open->trigger();
+        responder.stop();
+        QVERIFY(session.current());
+        QVERIFY(session.current()->manifest == previous.manifest);
+        QVERIFY(window.windowTitle().contains(QStringLiteral("已知项目")));
+        QVERIFY(errorText.isEmpty());
+        const auto originalTitle = window.windowTitle();
+
+        selected = invalid;
+        responder.start(10);
+        open->trigger();
+        responder.stop();
+        QVERIFY(session.current());
+        QVERIFY(session.current()->manifest == previous.manifest);
+        QCOMPARE(window.windowTitle(), originalTitle);
+        QVERIFY(errorText.contains(QStringLiteral("无法打开项目")));
+        QVERIFY(broken.open(QIODevice::ReadOnly));
+        QCOMPARE(broken.readAll(), QByteArray("{"));
+    }
+
     void createsNamedProjectFromMenu() {
         const QTemporaryDir temporary;
         QVERIFY(temporary.isValid());

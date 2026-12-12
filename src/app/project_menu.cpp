@@ -25,6 +25,12 @@ QString createError(application::ProjectErrorCode error) {
     return {};
 }
 
+void displayProjectTitle(ui::MainWindow &window,
+                         const application::OpenProject &project) {
+    window.setWindowTitle(
+        QStringLiteral("%1 — World Architect").arg(project.manifest.name));
+}
+
 } // namespace
 
 void installProjectMenu(ui::MainWindow &window,
@@ -44,8 +50,24 @@ void installProjectMenu(ui::MainWindow &window,
             ui::showErrorDialog(window, createError(error->code));
             return;
         }
-        window.setWindowTitle(QStringLiteral("%1 — World Architect")
-                                  .arg(session.current()->manifest.name));
+        displayProjectTitle(window, *session.current());
+    });
+
+    auto *open = file->addAction(QStringLiteral("打开项目…"));
+    open->setObjectName(QStringLiteral("openProjectAction"));
+    QObject::connect(open, &QAction::triggered, &window, [&window, &session] {
+        const auto directory = ui::requestOpenProject(window);
+        if (!directory) {
+            return;
+        }
+        if (session.open(*directory)) {
+            ui::showErrorDialog(
+                window,
+                QStringLiteral(
+                    "无法打开项目。请检查项目目录及 project.json 文件。"));
+            return;
+        }
+        displayProjectTitle(window, *session.current());
     });
 }
 
