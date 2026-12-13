@@ -2,5 +2,10 @@
   "name": "world-architect",
   "version-string": "0.1.0",
   "builtin-baseline": "ef7dbf94b9198bc58f45951adcf1f041fcbc5ea0",
-  "dependencies": ["catch2", "spdlog"]
+  "dependencies": [
+    "catch2",
+    {"name": "gdal", "default-features": false},
+    {"name": "proj", "default-features": false},
+    "spdlog"
+  ]
 }

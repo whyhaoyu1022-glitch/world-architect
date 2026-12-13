@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <limits>
+#include <vector>
 
 using namespace world_architect::raster;
 
@@ -50,4 +51,27 @@ TEST_CASE("Adjacent raster pixels cross tile boundaries without gaps",
     CHECK_FALSE(locateRasterTile(raster, tile, {7, 4}));
     CHECK_FALSE(locateRasterTile(raster, tile, {-1, 0}));
     CHECK_FALSE(locateRasterTile(raster, {3, 0}, {0, 0}));
+}
+
+TEST_CASE("A small viewport reads only intersecting raster tiles",
+          "[raster-viewport]") {
+    constexpr RasterSize raster{800, 400};
+    constexpr RasterSize tile{100, 50};
+    std::vector<GridCell> reads;
+    const auto read = [&reads](GridCell index) { reads.push_back(index); };
+    readVisibleRasterTiles(raster, tile, {{120, 60}, {131, 70}}, read);
+    const std::vector<GridCell> single{{1, 1}};
+    CHECK(reads == single);
+    CHECK(reads.size() < 64);
+
+    reads.clear();
+    readVisibleRasterTiles(raster, tile, {{-20, 40}, {100, 60}}, read);
+    const std::vector<GridCell> clipped{{0, 0}, {0, 1}};
+    CHECK(reads == clipped);
+
+    reads.clear();
+    readVisibleRasterTiles(raster, tile, {{800, 20}, {810, 30}}, read);
+    CHECK(reads.empty());
+    readVisibleRasterTiles(raster, tile, {{10, 10}, {10, 30}}, read);
+    CHECK(reads.empty());
 }
