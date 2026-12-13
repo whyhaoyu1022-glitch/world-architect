@@ -1,6 +1,8 @@
 #include "application.h"
 
+#include "dem_import_menu.h"
 #include "error_dialog.h"
+#include "geotiff_metadata.h"
 #include "main_window.h"
 #include "project_menu.h"
 #include "project_session.h"
@@ -43,6 +45,9 @@ int runApplication(const std::filesystem::path &logDirectory,
     application::ProjectSession projects;
     ui::MainWindow window;
     installProjectMenu(window, projects);
+    import_export::configureGeoTiffRuntime(
+        QCoreApplication::applicationDirPath());
+    installDemImportMenu(window, projects);
     window.show();
     if (const auto error = log.fileError()) {
         QTimer::singleShot(0, &window, [&log, &window, error = *error] {
