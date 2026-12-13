@@ -16,6 +16,11 @@ struct GridCell {
     bool operator==(const GridCell &) const = default;
 };
 
+struct RasterPosition {
+    double column;
+    double row;
+};
+
 struct TileLocation {
     GridCell tile;
     GridCell withinTile;
@@ -33,6 +38,10 @@ struct TileRange {
 };
 
 // Affine coefficients use GDAL order. Supply x and y in the raster CRS.
+[[nodiscard]] std::optional<RasterPosition>
+locateRasterPosition(RasterSize size, const std::array<double, 6> &affine,
+                     double x, double y);
+
 [[nodiscard]] std::optional<GridCell>
 locateRasterPixel(RasterSize size, const std::array<double, 6> &affine,
                   double x, double y);
