@@ -37,3 +37,10 @@ add_test(NAME unit.raster_grid_lookup COMMAND world_architect_raster_grid_tests 
 set_tests_properties(unit.raster_grid_lookup PROPERTIES TIMEOUT 20)
 add_test(NAME unit.raster_tile_index COMMAND world_architect_raster_grid_tests "[raster-tiles]")
 set_tests_properties(unit.raster_tile_index PROPERTIES TIMEOUT 20)
+
+add_executable(world_architect_derivative_tests terrain_derivatives_test.cpp)
+target_link_libraries(world_architect_derivative_tests PRIVATE world_architect_terrain_analysis Catch2::Catch2WithMain)
+add_test(NAME unit.terrain_slope COMMAND world_architect_derivative_tests "[terrain-slope]")
+set_tests_properties(unit.terrain_slope PROPERTIES TIMEOUT 20)
+add_test(NAME unit.terrain_aspect COMMAND world_architect_derivative_tests "[terrain-aspect]")
+set_tests_properties(unit.terrain_aspect PROPERTIES TIMEOUT 20)
