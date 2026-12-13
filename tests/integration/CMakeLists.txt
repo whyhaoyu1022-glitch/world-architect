@@ -102,3 +102,6 @@ set_tests_properties(
     ENVIRONMENT "PROJ_DATA=${WORLD_ARCHITECT_PROJ_STAGE}/share/proj"
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
 )
+
+add_executable(world_architect_geotiff_release_probe geotiff_release_probe.cpp)
+target_link_libraries(world_architect_geotiff_release_probe PRIVATE world_architect_import_export)
