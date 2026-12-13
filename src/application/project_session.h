@@ -1,5 +1,6 @@
 #pragma once
 
+#include "dem_import_request.h"
 #include "project_manifest_store.h"
 
 namespace world_architect::application {
@@ -29,6 +30,11 @@ class ProjectSession {
     [[nodiscard]] std::optional<ProjectError> rename(const QString &name);
     [[nodiscard]] std::optional<ProjectError> save();
     [[nodiscard]] bool hasUnsavedChanges() const;
+    [[nodiscard]] bool stageDemImport(DemImportRequest request);
+    [[nodiscard]] const std::optional<DemImportRequest> &
+    pendingDemImport() const noexcept {
+        return pendingDemImport_;
+    }
     [[nodiscard]] const std::optional<OpenProject> &current() const noexcept {
         return current_;
     }
@@ -36,6 +42,7 @@ class ProjectSession {
   private:
     std::optional<OpenProject> current_;
     QString savedName_;
+    std::optional<DemImportRequest> pendingDemImport_;
 };
 
 } // namespace world_architect::application

@@ -13,6 +13,61 @@ set_tests_properties(unit.planet_definition PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
 )
 
+add_executable(world_architect_geo_tests geographic_coordinate_test.cpp)
+target_link_libraries(world_architect_geo_tests PRIVATE world_architect_geo Catch2::Catch2WithMain)
+
+target_sources(world_architect_geo_tests PRIVATE map_projection_test.cpp)
+add_test(NAME unit.equirectangular_forward COMMAND world_architect_geo_tests "[eqc-forward]")
+set_tests_properties(unit.equirectangular_forward PROPERTIES TIMEOUT 15)
+add_test(NAME unit.equirectangular_inverse COMMAND world_architect_geo_tests "[eqc-inverse]")
+set_tests_properties(unit.equirectangular_inverse PROPERTIES TIMEOUT 15)
+add_test(NAME unit.web_mercator_domain COMMAND world_architect_geo_tests "[web-mercator]")
+set_tests_properties(unit.web_mercator_domain PROPERTIES TIMEOUT 15)
+
+add_test(NAME unit.longitude_normalization COMMAND world_architect_geo_tests "[longitude]")
+set_tests_properties(unit.longitude_normalization PROPERTIES TIMEOUT 15)
+add_test(NAME unit.latitude_validation COMMAND world_architect_geo_tests "[latitude]")
+set_tests_properties(unit.latitude_validation PROPERTIES TIMEOUT 15)
+add_test(NAME unit.geographic_coordinate COMMAND world_architect_geo_tests "[coordinate]")
+set_tests_properties(unit.geographic_coordinate PROPERTIES TIMEOUT 15)
+
+add_executable(world_architect_brush_tests brush_footprint_test.cpp)
+target_link_libraries(world_architect_brush_tests PRIVATE world_architect_raster Catch2::Catch2WithMain)
+add_test(NAME unit.brush_footprint COMMAND world_architect_brush_tests "[brush-footprint]")
+add_test(NAME unit.brush_falloff COMMAND world_architect_brush_tests "[brush-falloff]")
+set_tests_properties(unit.brush_footprint unit.brush_falloff PROPERTIES TIMEOUT 20)
+
+add_executable(world_architect_raster_grid_tests raster_grid_test.cpp)
+target_link_libraries(world_architect_raster_grid_tests PRIVATE world_architect_raster Catch2::Catch2WithMain)
+add_test(NAME unit.raster_grid_lookup COMMAND world_architect_raster_grid_tests "[raster-grid]")
+set_tests_properties(unit.raster_grid_lookup PROPERTIES TIMEOUT 20)
+add_test(NAME unit.raster_tile_index COMMAND world_architect_raster_grid_tests "[raster-tiles]")
+set_tests_properties(unit.raster_tile_index PROPERTIES TIMEOUT 20)
+
+add_executable(world_architect_elevation_sampling_tests elevation_sampling_test.cpp)
+target_link_libraries(world_architect_elevation_sampling_tests PRIVATE world_architect_raster Catch2::Catch2WithMain)
+add_test(NAME unit.raster_nearest_sample COMMAND world_architect_elevation_sampling_tests "[elevation-nearest]")
+set_tests_properties(unit.raster_nearest_sample PROPERTIES TIMEOUT 20)
+add_test(NAME unit.raster_bilinear_sample COMMAND world_architect_elevation_sampling_tests "[elevation-bilinear]")
+set_tests_properties(unit.raster_bilinear_sample PROPERTIES TIMEOUT 20)
+add_test(NAME unit.raster_cross_tile_sample COMMAND world_architect_elevation_sampling_tests "[elevation-cross-tile]")
+set_tests_properties(unit.raster_cross_tile_sample PROPERTIES TIMEOUT 20)
+
+target_sources(world_architect_elevation_sampling_tests PRIVATE elevation_layers_test.cpp)
+add_test(NAME unit.raster_layer_priority COMMAND world_architect_elevation_sampling_tests "[elevation-layer-priority]")
+set_tests_properties(unit.raster_layer_priority PROPERTIES TIMEOUT 20)
+add_test(NAME unit.raster_query_details COMMAND world_architect_elevation_sampling_tests "[elevation-query-details]")
+set_tests_properties(unit.raster_query_details PROPERTIES TIMEOUT 20)
+
+add_test(NAME unit.raster_viewport_tiles COMMAND world_architect_raster_grid_tests "[raster-viewport]")
+set_tests_properties(unit.raster_viewport_tiles PROPERTIES TIMEOUT 20)
+target_sources(world_architect_raster_grid_tests PRIVATE raster_tile_cache_test.cpp)
+add_test(NAME unit.raster_tile_cache COMMAND world_architect_raster_grid_tests "[raster-tile-cache]")
+set_tests_properties(unit.raster_tile_cache PROPERTIES TIMEOUT 20)
+target_sources(world_architect_raster_grid_tests PRIVATE raster_overview_test.cpp)
+add_test(NAME unit.raster_display_overview COMMAND world_architect_raster_grid_tests "[raster-overview]")
+set_tests_properties(unit.raster_display_overview PROPERTIES TIMEOUT 20)
+
 add_executable(world_architect_elevation_render_tests elevation_grayscale_test.cpp)
 target_link_libraries(world_architect_elevation_render_tests PRIVATE world_architect_rendering Catch2::Catch2WithMain)
 add_test(NAME unit.raster_elevation_grayscale COMMAND world_architect_elevation_render_tests "[elevation-grayscale]")
@@ -27,13 +82,3 @@ set_tests_properties(unit.raster_layer_visibility PROPERTIES
     TIMEOUT 20
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Gui>"
 )
-
-add_executable(world_architect_geo_tests geographic_coordinate_test.cpp)
-target_link_libraries(world_architect_geo_tests PRIVATE world_architect_geo Catch2::Catch2WithMain)
-
-add_test(NAME unit.longitude_normalization COMMAND world_architect_geo_tests "[longitude]")
-set_tests_properties(unit.longitude_normalization PROPERTIES TIMEOUT 15)
-add_test(NAME unit.latitude_validation COMMAND world_architect_geo_tests "[latitude]")
-set_tests_properties(unit.latitude_validation PROPERTIES TIMEOUT 15)
-add_test(NAME unit.geographic_coordinate COMMAND world_architect_geo_tests "[coordinate]")
-set_tests_properties(unit.geographic_coordinate PROPERTIES TIMEOUT 15)
