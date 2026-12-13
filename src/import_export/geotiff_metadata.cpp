@@ -8,6 +8,7 @@
 #include <gdal.h>
 #include <ogr_srs_api.h>
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <mutex>
@@ -180,6 +181,51 @@ GeoTiffSampleResult readGeoTiffSample(const QString &path, int column,
     const bool missing = noData && (value == *noData ||
                                     (std::isnan(value) && std::isnan(*noData)));
     return RasterSample{missing ? std::nullopt : std::optional<double>(value)};
+}
+
+GeoTiffTileResult readGeoTiffTile(const QString &path, int tileColumn,
+                                  int tileRow) {
+    const ScopedGdalErrorHandler errorHandler;
+    const auto dataset = openGeoTiff(path);
+    if (!dataset) {
+        return GeoTiffReadError::cannotRead;
+    }
+    const auto band = GDALGetRasterBand(dataset.get(), 1);
+    if (!band) {
+        return GeoTiffReadError::cannotRead;
+    }
+    int tileWidth = 0;
+    int tileHeight = 0;
+    GDALGetBlockSize(band, &tileWidth, &tileHeight);
+    const int width = GDALGetRasterXSize(dataset.get());
+    const int height = GDALGetRasterYSize(dataset.get());
+    if (tileWidth <= 0 || tileHeight <= 0 || width <= 0 || height <= 0) {
+        return GeoTiffReadError::cannotRead;
+    }
+    if (tileColumn < 0 || tileRow < 0 || tileColumn > (width - 1) / tileWidth ||
+        tileRow > (height - 1) / tileHeight) {
+        return GeoTiffReadError::outsideRaster;
+    }
+
+    const int x = tileColumn * tileWidth;
+    const int y = tileRow * tileHeight;
+    const int columns = std::min<int>(tileWidth, width - x);
+    const int rows = std::min<int>(tileHeight, height - y);
+    RasterTile result{x, y, columns, rows, {}};
+    const auto sampleCount = static_cast<std::size_t>(columns) * rows;
+    if (sampleCount > result.values.max_size()) {
+        return GeoTiffReadError::cannotRead;
+    }
+    try {
+        result.values.resize(sampleCount);
+    } catch (const std::bad_alloc &) {
+        return GeoTiffReadError::cannotRead;
+    }
+    if (GDALRasterIO(band, GF_Read, x, y, columns, rows, result.values.data(),
+                     columns, rows, GDT_Float64, 0, 0) != CE_None) {
+        return GeoTiffReadError::cannotRead;
+    }
+    return result;
 }
 
 } // namespace world_architect::import_export
