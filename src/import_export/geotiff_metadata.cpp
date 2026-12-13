@@ -1,12 +1,15 @@
 #include "geotiff_metadata.h"
 #include "gdal_drivers.h"
 
+#include <QDir>
 #include <QFileInfo>
 
+#include <cpl_conv.h>
 #include <cpl_vsi.h>
 #include <gdal.h>
 #include <ogr_srs_api.h>
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 
@@ -20,6 +23,17 @@ class ScopedGdalErrorHandler {
     ScopedGdalErrorHandler(const ScopedGdalErrorHandler &) = delete;
     ScopedGdalErrorHandler &operator=(const ScopedGdalErrorHandler &) = delete;
 };
+
+std::optional<QString> exportCrs(OGRSpatialReferenceH reference) {
+    const char *const options[] = {"FORMAT=WKT2_2019", nullptr};
+    char *wkt = nullptr;
+    const auto result = OSRExportToWktEx(reference, &wkt, options);
+    const std::unique_ptr<char, decltype(&VSIFree)> serialized(wkt, &VSIFree);
+    if (result != OGRERR_NONE || !serialized || *serialized.get() == '\0') {
+        return std::nullopt;
+    }
+    return QString::fromUtf8(serialized.get());
+}
 
 using Dataset = std::unique_ptr<void, decltype(&GDALClose)>;
 
@@ -65,6 +79,37 @@ RasterElevationUnit readElevationUnit(GDALRasterBandH band) {
 
 } // namespace
 
+void configureGeoTiffRuntime(const QString &resourcesRoot) {
+    const QDir root(resourcesRoot);
+    const auto proj = root.filePath(QStringLiteral("share/proj"));
+    if (QFileInfo(QDir(proj).filePath(QStringLiteral("proj.db"))).isFile()) {
+        const auto path = proj.toUtf8();
+        const char *const directories[] = {path.constData(), nullptr};
+        OSRSetPROJSearchPaths(directories);
+    }
+    const auto gdal = root.filePath(QStringLiteral("share/gdal"));
+    if (QFileInfo(gdal).isDir()) {
+        CPLSetConfigOption("GDAL_DATA", gdal.toUtf8().constData());
+    }
+    OSRSetPROJEnableNetwork(false);
+}
+
+std::optional<QString> parseDemCrs(const QString &wkt) {
+    const ScopedGdalErrorHandler errorHandler;
+    const std::unique_ptr<void, decltype(&OSRDestroySpatialReference)>
+        reference(OSRNewSpatialReference(nullptr), &OSRDestroySpatialReference);
+    auto text = wkt.trimmed().toUtf8();
+    auto *cursor = text.data();
+    if (!reference || text.isEmpty() || text.contains('\0') ||
+        OSRImportFromWkt(reference.get(), &cursor) != OGRERR_NONE ||
+        *cursor != '\0' || OSRValidate(reference.get()) != OGRERR_NONE ||
+        !(OSRIsGeographic(reference.get()) ||
+          OSRIsProjected(reference.get()))) {
+        return std::nullopt;
+    }
+    return exportCrs(reference.get());
+}
+
 double RasterAffine::columnResolution() const {
     return std::hypot(coefficients[1], coefficients[4]);
 }
@@ -97,15 +142,10 @@ GeoTiffReadResult readGeoTiffMetadata(const QString &path) {
                              .elevationUnit = readElevationUnit(elevationBand),
                              .noData = readNoData(elevationBand)};
     if (const auto reference = GDALGetSpatialRef(dataset.get())) {
-        const char *const options[] = {"FORMAT=WKT2_2019", nullptr};
-        char *wkt = nullptr;
-        const auto result = OSRExportToWktEx(reference, &wkt, options);
-        const std::unique_ptr<char, decltype(&VSIFree)> serialized(wkt,
-                                                                   &VSIFree);
-        if (result != OGRERR_NONE || !serialized || *serialized.get() == '\0') {
+        metadata.crsWkt = exportCrs(reference);
+        if (!metadata.crsWkt) {
             return GeoTiffReadError::invalidSpatialReference;
         }
-        metadata.crsWkt = QString::fromUtf8(serialized.get());
     }
     RasterAffine affine{};
     if (GDALGetGeoTransform(dataset.get(), affine.coefficients.data()) ==
@@ -140,6 +180,51 @@ GeoTiffSampleResult readGeoTiffSample(const QString &path, int column,
     const bool missing = noData && (value == *noData ||
                                     (std::isnan(value) && std::isnan(*noData)));
     return RasterSample{missing ? std::nullopt : std::optional<double>(value)};
+}
+
+GeoTiffTileResult readGeoTiffTile(const QString &path, int tileColumn,
+                                  int tileRow) {
+    const ScopedGdalErrorHandler errorHandler;
+    const auto dataset = openGeoTiff(path);
+    if (!dataset) {
+        return GeoTiffReadError::cannotRead;
+    }
+    const auto band = GDALGetRasterBand(dataset.get(), 1);
+    if (!band) {
+        return GeoTiffReadError::cannotRead;
+    }
+    int tileWidth = 0;
+    int tileHeight = 0;
+    GDALGetBlockSize(band, &tileWidth, &tileHeight);
+    const int width = GDALGetRasterXSize(dataset.get());
+    const int height = GDALGetRasterYSize(dataset.get());
+    if (tileWidth <= 0 || tileHeight <= 0 || width <= 0 || height <= 0) {
+        return GeoTiffReadError::cannotRead;
+    }
+    if (tileColumn < 0 || tileRow < 0 || tileColumn > (width - 1) / tileWidth ||
+        tileRow > (height - 1) / tileHeight) {
+        return GeoTiffReadError::outsideRaster;
+    }
+
+    const int x = tileColumn * tileWidth;
+    const int y = tileRow * tileHeight;
+    const int columns = std::min<int>(tileWidth, width - x);
+    const int rows = std::min<int>(tileHeight, height - y);
+    RasterTile result{x, y, columns, rows, {}};
+    const auto sampleCount = static_cast<std::size_t>(columns) * rows;
+    if (sampleCount > result.values.max_size()) {
+        return GeoTiffReadError::cannotRead;
+    }
+    try {
+        result.values.resize(sampleCount);
+    } catch (const std::bad_alloc &) {
+        return GeoTiffReadError::cannotRead;
+    }
+    if (GDALRasterIO(band, GF_Read, x, y, columns, rows, result.values.data(),
+                     columns, rows, GDT_Float64, 0, 0) != CE_None) {
+        return GeoTiffReadError::cannotRead;
+    }
+    return result;
 }
 
 } // namespace world_architect::import_export

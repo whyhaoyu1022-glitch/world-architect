@@ -46,6 +46,7 @@ ProjectSession::create(const QString &parentDirectory, const QString &name) {
     }
 
     current_ = OpenProject{std::move(directory), std::move(manifest)};
+    pendingDemImport_.reset();
     savedName_ = current_->manifest.name;
     return std::nullopt;
 }
@@ -61,6 +62,7 @@ std::optional<ProjectError> ProjectSession::open(const QString &directory) {
     current_ =
         OpenProject{QDir(directory).absolutePath(),
                     std::get<domain::ProjectManifest>(std::move(opened))};
+    pendingDemImport_.reset();
     savedName_ = current_->manifest.name;
     return std::nullopt;
 }
@@ -87,6 +89,14 @@ std::optional<ProjectError> ProjectSession::save() {
     }
     savedName_ = current_->manifest.name;
     return std::nullopt;
+}
+
+bool ProjectSession::stageDemImport(DemImportRequest request) {
+    if (!current_) {
+        return false;
+    }
+    pendingDemImport_ = std::move(request);
+    return true;
 }
 
 bool ProjectSession::hasUnsavedChanges() const {
