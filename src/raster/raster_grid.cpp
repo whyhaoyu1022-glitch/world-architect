@@ -5,9 +5,9 @@
 
 namespace world_architect::raster {
 
-std::optional<GridCell> locateRasterPixel(RasterSize size,
-                                          const std::array<double, 6> &affine,
-                                          double x, double y) {
+std::optional<RasterPosition>
+locateRasterPosition(RasterSize size, const std::array<double, 6> &affine,
+                     double x, double y) {
     if (size.columns <= 0 || size.rows <= 0 || !std::isfinite(x) ||
         !std::isfinite(y) ||
         !std::ranges::all_of(affine, [](double coefficient) {
@@ -39,8 +39,19 @@ std::optional<GridCell> locateRasterPixel(RasterSize size,
           row < size.rows)) {
         return std::nullopt;
     }
-    // In coverage both indices are non-negative, so truncation equals floor.
-    return GridCell{static_cast<int>(column), static_cast<int>(row)};
+    return RasterPosition{column, row};
+}
+
+std::optional<GridCell> locateRasterPixel(RasterSize size,
+                                          const std::array<double, 6> &affine,
+                                          double x, double y) {
+    if (const auto position = locateRasterPosition(size, affine, x, y)) {
+        // In coverage both indices are non-negative, so truncation equals
+        // floor.
+        return GridCell{static_cast<int>(position->column),
+                        static_cast<int>(position->row)};
+    }
+    return std::nullopt;
 }
 
 std::optional<TileLocation> locateRasterTile(RasterSize raster, RasterSize tile,
@@ -54,6 +65,24 @@ std::optional<TileLocation> locateRasterTile(RasterSize raster, RasterSize tile,
         .tile = {pixel.column / tile.columns, pixel.row / tile.rows},
         .withinTile = {pixel.column % tile.columns, pixel.row % tile.rows},
     };
+}
+
+std::optional<TileRange> visibleRasterTiles(RasterSize raster, RasterSize tile,
+                                            RasterViewport viewport) {
+    const GridCell first{std::max(0, viewport.first.column),
+                         std::max(0, viewport.first.row)};
+    const GridCell pastEnd{std::min(raster.columns, viewport.pastEnd.column),
+                           std::min(raster.rows, viewport.pastEnd.row)};
+    if (first.column >= pastEnd.column || first.row >= pastEnd.row) {
+        return std::nullopt;
+    }
+    const auto firstTile = locateRasterTile(raster, tile, first);
+    const auto lastTile =
+        locateRasterTile(raster, tile, {pastEnd.column - 1, pastEnd.row - 1});
+    if (!firstTile || !lastTile) {
+        return std::nullopt;
+    }
+    return TileRange{firstTile->tile, lastTile->tile};
 }
 
 } // namespace world_architect::raster

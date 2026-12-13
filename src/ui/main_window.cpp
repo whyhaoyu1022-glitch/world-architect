@@ -2,6 +2,7 @@
 #include "map_canvas.h"
 #include "task_panel.h"
 
+#include <QCheckBox>
 #include <QCloseEvent>
 #include <QDockWidget>
 #include <QLabel>
@@ -15,13 +16,13 @@ namespace world_architect::ui {
 
 MainWindow::MainWindow() {
     setWindowTitle(QStringLiteral("World Architect"));
-    auto *canvas = new MapCanvas(this);
-    setCentralWidget(canvas);
+    canvas_ = new MapCanvas(this);
+    setCentralWidget(canvas_);
 
     auto *coordinates = new QLabel(QStringLiteral("坐标 —"), statusBar());
     coordinates->setObjectName(QStringLiteral("mapCoordinateStatus"));
     statusBar()->addPermanentWidget(coordinates);
-    connect(canvas, &MapCanvas::pointerCoordinateChanged, this,
+    connect(canvas_, &MapCanvas::pointerCoordinateChanged, this,
             [coordinates](
                 const std::optional<geo::GeographicCoordinate> &coordinate) {
                 coordinates->setText(
@@ -34,7 +35,12 @@ MainWindow::MainWindow() {
 
     auto *layers = new QDockWidget(QStringLiteral("图层"), this);
     layers->setObjectName(QStringLiteral("layersDock"));
-    layers->setWidget(new QLabel(QStringLiteral("暂无图层"), layers));
+    layerVisibility_ = new QCheckBox(QStringLiteral("暂无图层"), layers);
+    layerVisibility_->setObjectName(QStringLiteral("elevationLayerVisible"));
+    layerVisibility_->setEnabled(false);
+    connect(layerVisibility_, &QCheckBox::toggled, canvas_,
+            &MapCanvas::setElevationVisible);
+    layers->setWidget(layerVisibility_);
     addDockWidget(Qt::LeftDockWidgetArea, layers);
 
     auto *attributes = new QDockWidget(QStringLiteral("属性"), this);
@@ -57,6 +63,15 @@ MainWindow::MainWindow() {
     viewMenu->addAction(attributes->toggleViewAction());
     viewMenu->addAction(tasks->toggleViewAction());
     resize(960, 640);
+}
+
+void MainWindow::setElevationLayer(const QString &name,
+                                   rendering::GrayscaleRange style,
+                                   ElevationPainter paint) {
+    canvas_->setElevationLayer(style, std::move(paint));
+    layerVisibility_->setText(name);
+    layerVisibility_->setEnabled(true);
+    layerVisibility_->setChecked(true);
 }
 
 void MainWindow::setSelectedObjectId(const QUuid &id) {
