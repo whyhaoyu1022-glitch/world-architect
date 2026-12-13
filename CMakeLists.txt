@@ -28,6 +28,7 @@ add_subdirectory(src/raster)
 add_subdirectory(src/geo/view)
 add_subdirectory(src/application)
 add_subdirectory(src/ui)
+add_subdirectory(src/import_export)
 add_subdirectory(src/app)
 
 include(CTest)
