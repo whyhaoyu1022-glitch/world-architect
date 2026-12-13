@@ -100,7 +100,7 @@ ctest --preset windows-x64-release --output-on-failure --no-tests=error -R '^int
 
 ## 冷构建与耗时核对
 
-在 Actions → Windows CI → Run workflow 手动运行，或等待每周日 03:17 UTC 的定时验证。两者均保留 `VCPKG_BINARY_SOURCES=clear`，不读写 Actions 缓存。合并前可在 PR 标题开头加 `[cold]` 再开 PR 或推送，走同一路径。仅编辑标题不会触发运行。普通 PR 新提交会取消该 PR 的旧常规验证，转为可审阅时也运行。每次冷构建和 main 推送独立运行，预算 90 分钟。
+在 Actions → Windows CI → Run workflow 手动运行，或等待每月 1 日 03:17 UTC（北京时间 11:17） 的定时验证。两者均保留 `VCPKG_BINARY_SOURCES=clear`，不读写 Actions 缓存。合并前可在 PR 标题开头加 `[cold]` 再开 PR 或推送，走同一路径。仅编辑标题不会触发运行。普通 PR 新提交会取消该 PR 的旧常规验证，转为可审阅时也运行。每次冷构建和 main 推送独立运行，预算 90 分钟。
 
 核对相同提交的无缓存、首次填充及两次独立命中作业。先看 Restore / Save 步骤的键，再看 Configure 的 vcpkg 恢复包数、GDAL 和 PROJ 的安装记录及是否出现源码构建。不能将外层命中直接当成 ABI 命中。记录作业起止、配置、Release 编译与 CTest 时长，核对完整 JUnit、空选集退出 8、离线 PROJ、发布目录 GeoTIFF 样例读取日志和两个下载产物。热作业目标为各 10 分钟以内。
 

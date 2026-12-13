@@ -6,10 +6,9 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
-
   workflow_dispatch:
   schedule:
-    - cron: '17 3 * * 0'
+    - cron: '17 3 1 * *'
 
 # Only normal PR updates may supersede each other. Cold runs have unique groups.
 concurrency:
