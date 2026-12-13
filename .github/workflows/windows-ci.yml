@@ -61,6 +61,36 @@ jobs:
           Write-Host "Qt $qtVersion (win64_msvc2022_64)"
           "WA_QT_ROOT=$qtRoot" >> $env:GITHUB_ENV
 
+      - name: Identify vcpkg binary cache
+        id: abi
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
+        env:
+          CONFIG_HASH: ${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'CMakePresets.json', 'cmake/**', 'triplets/**', 'ports/**') }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"
+          $vs = & $vswhere -latest -products * -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $tools = (Get-Content "$vs/VC/Auxiliary/Build/Microsoft.VCToolsVersion.default.txt" -Raw).Trim()
+          $compiler = (Get-FileHash "$vs/VC/Tools/MSVC/$tools/bin/Hostx64/x64/cl.exe").Hash
+          $baseline = (Get-Content vcpkg.json -Raw | ConvertFrom-Json).'builtin-baseline'
+          $preset = (Get-Content CMakePresets.json -Raw | ConvertFrom-Json).configurePresets |
+            Where-Object name -eq 'windows-x64'
+          $hostTriplet = $preset.cacheVariables.VCPKG_HOST_TRIPLET
+          $targetTriplet = $preset.cacheVariables.VCPKG_TARGET_TRIPLET
+          $key = "vcpkg-v1-$env:RUNNER_OS-2022-$env:RUNNER_ARCH-$hostTriplet-$targetTriplet-msvc-$tools-$compiler-qt6.8.3-$baseline-$env:CONFIG_HASH"
+          "key=$key" >> $env:GITHUB_OUTPUT
+          $packages = Join-Path $env:RUNNER_TEMP 'wa-vcpkg-packages'
+          New-Item -ItemType Directory -Path $packages | Out-Null
+          "VCPKG_BINARY_SOURCES=clear;files,$packages,readwrite" >> $env:GITHUB_ENV
+
+      - name: Restore vcpkg packages
+        id: packages
+        if: steps.abi.outputs.key != ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/wa-vcpkg-packages
+          key: ${{ steps.abi.outputs.key }}
+
       - name: Configure Windows x64
         run: cmake --preset windows-x64
 
@@ -148,3 +178,13 @@ jobs:
           name: windows-x64-release
           path: out/artifacts/windows-x64-release/
           if-no-files-found: error
+
+      # pull_request saves are scoped to refs/pull/<number>/merge, never main.
+      - name: Save vcpkg packages after successful validation
+        if: >-
+          steps.abi.outputs.key != '' && steps.packages.outputs.cache-hit != 'true' &&
+          (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/wa-vcpkg-packages
+          key: ${{ steps.abi.outputs.key }}

@@ -12,7 +12,7 @@
 | spdlog / fmt | `1.15.3` / `11.0.2#1`，沿用 manifest baseline | MIT，分别负责诊断记录和格式化。日志模块通过头文件目标编译这两个库，Release 产物无需部署它们的 DLL。升级时核对 vcpkg 导出的 CMake 目标、宽字符路径与格式化行为。 [spdlog port](https://github.com/microsoft/vcpkg/blob/ef7dbf94b9198bc58f45951adcf1f041fcbc5ea0/ports/spdlog/vcpkg.json) · [fmt port](https://github.com/microsoft/vcpkg/blob/ef7dbf94b9198bc58f45951adcf1f041fcbc5ea0/ports/fmt/vcpkg.json) |
 | PROJ | `9.6.2`，沿用 manifest baseline | MIT，提供离线 CRS 数据库和解析能力。SQLite 3.49.2（公有领域）提供数据库访问，nlohmann-json 3.12.0（MIT）是构建依赖。更新时需将库和 `proj.db` 一起升级。 [锁定的 port](https://github.com/microsoft/vcpkg/blob/ef7dbf94b9198bc58f45951adcf1f041fcbc5ea0/ports/proj/vcpkg.json) |
 | aqtinstall | `3.3.0` | MIT，安装官方 Qt 档案，仅用于构建环境。Python 传递依赖和 Qt 下载镜像会维护更新。 [aqtinstall 发行信息](https://pypi.org/project/aqtinstall/3.3.0/) |
-| Actions | `checkout v5.0.0`、`upload-artifact v6.0.0` | MIT，分别检出代码和保存产物，工作流固定完整提交 SHA。使用 Node.js 24，升级时核对托管 Runner 与制品服务兼容性。 |
+| Actions | `checkout v5.0.0`、`upload-artifact v6.0.0`、`cache v6.1.0` | MIT，分别检出代码、保存产物和缓存 vcpkg 二进制包，工作流固定完整提交 SHA。使用 Node.js 24，升级时核对托管 Runner 与制品服务兼容性。 |
 
 ## 准备依赖
 
@@ -42,7 +42,7 @@ python -m aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 --outputdir $qt
 
 ## 格式、构建与测试
 
-在同一终端中使用仓库预设。CI 运行相同的格式、配置、构建和测试命令，并关闭 vcpkg 二进制缓存以验证冷构建。
+在同一终端中使用仓库预设。CI 运行相同的格式、配置、构建和测试命令，每次在全新的构建目录中运行。
 
 ```powershell
 $sources = git ls-files -- '*.cpp' '*.h'
@@ -58,7 +58,7 @@ ctest --preset windows-x64-release --output-on-failure --no-tests=error `
   --output-junit "$reportDirectory/ctest-junit.xml" --output-log "$reportDirectory/ctest.log"
 ```
 
-全量 CTest 运行 `unit.build_contract`、`ui.main_window`、三项 `integration.app_logging.*`、`unit.planet_definition` 和四项 `integration.project_manifest.*`。Qt Widgets 用例通过原生 Windows 平台插件运行。清单测试使用独立临时目录和手写 JSON 样例，并在 Windows 上拒绝目标文件的删除共享以验证提交失败。验证空测试筛选时，以下命令应输出 `No tests were found` 并返回非零退出码。
+全量 CTest 包含 `unit.build_contract`、`ui.main_window`、三项 `integration.app_logging.*`、`unit.planet_definition` 和四项 `integration.project_manifest.*`。Qt Widgets 用例通过原生 Windows 平台插件运行。清单测试使用独立临时目录和手写 JSON 样例，并在 Windows 上拒绝目标文件的删除共享以验证提交失败。验证空测试筛选时，以下命令应输出 `No tests were found` 并返回非零退出码。
 
 ```powershell
 ctest --preset windows-x64-release -R '^__no_world_architect_tests__$' --no-tests=error
@@ -91,6 +91,12 @@ Windows Release 目录随包包含 PROJ、SQLite DLL、`share/proj/proj.db` 和 
 ```powershell
 ctest --preset windows-x64-release --output-on-failure --no-tests=error -R '^integration\.proj\.offline_runtime$'
 ```
+
+## Windows 依赖缓存
+
+普通 PR 和 main 推送使用 GitHub Actions Cache。缓存路径仅含当前作业的 vcpkg 文件提供程序生成的二进制包。清单、预设、辅助 CMake 文件、叠加端口和 triplet 参与哈希。键还包含 Windows 镜像系列、架构、宿主和目标 triplet、MSVC 工具集和编译器文件摘要、Qt 版本与 vcpkg baseline。普通源码变动不清空依赖缓存。变更缓存格式时递增键前缀中的版本。
+
+只按完整键恢复，vcpkg 仍逐包校验 ABI。缺包时从源码编译。全部验证和上传成功后，main 写入默认分支作用域，同仓 PR 仅写自己的合并引用，外部 PR 不执行保存步骤。main 无法读取 PR 的缓存。保留 `pull_request` 事件及只读仓库权限。严禁缓存工作区、下载目录、凭据、用户目录或项目数据。Qt 安装在基线仅耗时 27 秒，暂不缓存。
 
 ## GitHub Actions 产物与分支保护
 
