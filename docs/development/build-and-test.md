@@ -10,6 +10,7 @@
 | vcpkg | `ef7dbf94b9198bc58f45951adcf1f041fcbc5ea0`（`2025.06.13`），引导程序版本 `2025-06-02` | MIT，使用同一个提交作为 checkout 和 manifest baseline。升级时核对 port 版本、编译器兼容性和公开下载。 [vcpkg 版本策略](https://learn.microsoft.com/en-us/vcpkg/users/versioning) |
 | Catch2 | `3.8.1`，由 manifest baseline 解析 | BSL-1.0，单元测试框架，在 Windows 构建为静态库，仅链接测试程序。 [锁定的 port](https://github.com/microsoft/vcpkg/blob/ef7dbf94b9198bc58f45951adcf1f041fcbc5ea0/ports/catch2/vcpkg.json) |
 | spdlog / fmt | `1.15.3` / `11.0.2#1`，沿用 manifest baseline | MIT，分别负责诊断记录和格式化。日志模块通过头文件目标编译这两个库，Release 产物无需部署它们的 DLL。升级时核对 vcpkg 导出的 CMake 目标、宽字符路径与格式化行为。 [spdlog port](https://github.com/microsoft/vcpkg/blob/ef7dbf94b9198bc58f45951adcf1f041fcbc5ea0/ports/spdlog/vcpkg.json) · [fmt port](https://github.com/microsoft/vcpkg/blob/ef7dbf94b9198bc58f45951adcf1f041fcbc5ea0/ports/fmt/vcpkg.json) |
+| PROJ | `9.6.2`，沿用 manifest baseline | MIT，提供离线 CRS 数据库和解析能力。SQLite 3.49.2（公有领域）提供数据库访问，nlohmann-json 3.12.0（MIT）是构建依赖。更新时需将库和 `proj.db` 一起升级。 [锁定的 port](https://github.com/microsoft/vcpkg/blob/ef7dbf94b9198bc58f45951adcf1f041fcbc5ea0/ports/proj/vcpkg.json) |
 | aqtinstall | `3.3.0` | MIT，安装官方 Qt 档案，仅用于构建环境。Python 传递依赖和 Qt 下载镜像会维护更新。 [aqtinstall 发行信息](https://pypi.org/project/aqtinstall/3.3.0/) |
 | Actions | `checkout v5.0.0`、`upload-artifact v6.0.0` | MIT，分别检出代码和保存产物，工作流固定完整提交 SHA。使用 Node.js 24，升级时核对托管 Runner 与制品服务兼容性。 |
 
@@ -82,6 +83,14 @@ $env:QT_QPA_PLATFORM_PLUGIN_PATH = "$env:WA_QT_ROOT/plugins/platforms"
 在文件资源管理器地址栏输入 `%LOCALAPPDATA%\WorldArchitect\logs`，用文本编辑器打开 `WorldArchitect.log`。应用追加写入日志，正常退出时刷新。每行包含本地时间及 UTC 偏移、级别、模块和消息。附加 Visual Studio 调试器时，可在“输出”窗口查看同格式的 Windows 调试消息。
 
 应用启动时若无法定位或创建日志目录，或无法打开日志文件，窗口显示后会出现一次中文提示。关闭提示后可继续使用并退出应用，诊断仍发送到可用的 Windows 调试输出。错误记录和提示使用受控的操作与结果，完整文件路径、原始异常和凭据不进入日志。日志保存在本机。
+
+## 离线 PROJ 验证
+
+Windows Release 目录随包包含 PROJ、SQLite DLL、`share/proj/proj.db` 和 `proj.ini`。PROJ 构建关闭可选网络与 TIFF 功能。Geo Engine 按发布目录设置数据库的绝对路径，并禁用该上下文的网络。发布核对会将工作目录移至 Runner 临时目录、将 PATH 限定为系统目录，并将 PROJ 环境变量指向不可用的数据目录。从待发布目录完成 EPSG:4326 解析后，核对用的程序会从归档中移除。
+
+```powershell
+ctest --preset windows-x64-release --output-on-failure --no-tests=error -R '^integration\.proj\.offline_runtime$'
+```
 
 ## GitHub Actions 产物与分支保护
 
