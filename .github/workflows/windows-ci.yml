@@ -3,8 +3,17 @@ name: Windows CI
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 1 * *'
+
+# Only normal PR updates may supersede each other. Cold runs have unique groups.
+concurrency:
+  group: windows-${{ github.event_name == 'pull_request' && !startsWith(github.event.pull_request.title, '[cold]') && format('pr-{0}', github.event.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && !startsWith(github.event.pull_request.title, '[cold]') }}
 
 permissions:
   contents: read
@@ -13,7 +22,8 @@ jobs:
   windows-x64:
     name: Windows x64 Release
     runs-on: windows-2022
-    timeout-minutes: 30
+    # Cold configuration alone took 57 minutes in run 48996112884.
+    timeout-minutes: 90
     env:
       VCPKG_BINARY_SOURCES: clear
 
@@ -60,6 +70,36 @@ jobs:
           Write-Host "Qt $qtVersion (win64_msvc2022_64)"
           "WA_QT_ROOT=$qtRoot" >> $env:GITHUB_ENV
 
+      - name: Identify vcpkg binary cache
+        id: abi
+        if: github.event_name == 'push' || (github.event_name == 'pull_request' && !startsWith(github.event.pull_request.title, '[cold]'))
+        env:
+          CONFIG_HASH: ${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'CMakePresets.json', 'cmake/**', 'triplets/**', 'ports/**') }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"
+          $vs = & $vswhere -latest -products * -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $tools = (Get-Content "$vs/VC/Auxiliary/Build/Microsoft.VCToolsVersion.default.txt" -Raw).Trim()
+          $compiler = (Get-FileHash "$vs/VC/Tools/MSVC/$tools/bin/Hostx64/x64/cl.exe").Hash
+          $baseline = (Get-Content vcpkg.json -Raw | ConvertFrom-Json).'builtin-baseline'
+          $preset = (Get-Content CMakePresets.json -Raw | ConvertFrom-Json).configurePresets |
+            Where-Object name -eq 'windows-x64'
+          $hostTriplet = $preset.cacheVariables.VCPKG_HOST_TRIPLET
+          $targetTriplet = $preset.cacheVariables.VCPKG_TARGET_TRIPLET
+          $key = "vcpkg-v1-$env:RUNNER_OS-2022-$env:RUNNER_ARCH-$hostTriplet-$targetTriplet-msvc-$tools-$compiler-qt6.8.3-$baseline-$env:CONFIG_HASH"
+          "key=$key" >> $env:GITHUB_OUTPUT
+          $packages = Join-Path $env:RUNNER_TEMP 'wa-vcpkg-packages'
+          New-Item -ItemType Directory -Path $packages | Out-Null
+          "VCPKG_BINARY_SOURCES=clear;files,$packages,readwrite" >> $env:GITHUB_ENV
+
+      - name: Restore vcpkg packages
+        id: packages
+        if: steps.abi.outputs.key != ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/wa-vcpkg-packages
+          key: ${{ steps.abi.outputs.key }}
+
       - name: Configure Windows x64
         run: cmake --preset windows-x64
 
@@ -76,7 +116,7 @@ jobs:
           $log = Join-Path $reportDirectory 'ctest-no-tests.log'
           $output | Tee-Object -FilePath $log
           "Empty CTest selection exit code: $emptySelectionExit" | Tee-Object -FilePath $log -Append
-          if ($emptySelectionExit -eq 0 -or -not ($output -match 'No tests were found')) {
+          if ($emptySelectionExit -ne 8 -or -not ($output -match 'No tests were found')) {
             throw 'CTest did not report a failing empty selection'
           }
           exit 0
@@ -87,6 +127,52 @@ jobs:
           ctest --preset windows-x64-release --output-on-failure --no-tests=error `
             --output-junit "$reportDirectory/ctest-junit.xml" --output-log "$reportDirectory/ctest.log"
 
+      - name: Stage and verify Release files
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $stage = Join-Path (Get-Location) 'out/artifacts/windows-x64-release'
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          Copy-Item 'out/build/windows-x64/src/app/Release/WorldArchitect.exe' $stage
+          Copy-Item 'out/build/windows-x64/proj-runtime/Release/*' $stage -Recurse
+          Copy-Item 'out/build/windows-x64/src/app/Release/*.dll' $stage
+          Copy-Item 'out/build/windows-x64/src/app/Release/share/gdal' (Join-Path $stage 'share') -Recurse
+          $vcpkgShare = 'out/build/windows-x64/vcpkg_installed/x64-windows/share'
+          foreach ($package in @('gdal', 'json-c', 'libgeotiff')) {
+            Copy-Item (Join-Path $vcpkgShare "$package/copyright") (Join-Path $stage "licenses/$package.txt")
+          }
+          & "$env:WA_QT_ROOT/bin/windeployqt.exe" --release --no-compiler-runtime --no-translations `
+            --no-opengl-sw --no-system-d3d-compiler --dir $stage "$stage/WorldArchitect.exe"
+          $requiredFiles = @('WorldArchitect.exe', 'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll',
+            'platforms/qwindows.dll', 'share/proj/proj.db', 'share/proj/proj.ini', 'share/gdal/gdalvrt.xsd')
+          foreach ($file in $requiredFiles) {
+            if (-not (Test-Path (Join-Path $stage $file) -PathType Leaf)) {
+              throw "Missing required Release file: $file"
+            }
+            Write-Host "Verified Release file: $file"
+          }
+          $probe = Join-Path $stage 'world_architect_proj_probe.exe'
+          $geoTiffProbeName = 'world_architect_geotiff_release_probe.exe'
+          Copy-Item "out/build/windows-x64/tests/integration/Release/$geoTiffProbeName" $stage
+          $geoTiffProbe = Join-Path $stage $geoTiffProbeName
+          $fixtureDirectory = Join-Path $env:RUNNER_TEMP 'world-architect-geotiff-fixture'
+          New-Item -ItemType Directory -Force $fixtureDirectory | Out-Null
+          $fixture = Join-Path $fixtureDirectory 'DEM 样例.tif'
+          Copy-Item 'tests/testdata/dem/reference.tif' $fixture
+          $probeReport = Join-Path (Get-Location) 'out/build/windows-x64/reports/geotiff-release-probe.log'
+          $env:GDAL_DATA = Join-Path $env:RUNNER_TEMP 'unavailable-gdal-data'
+          $env:PATH = "$env:SystemRoot/System32;$env:SystemRoot"
+          $env:PROJ_DATA = Join-Path $env:RUNNER_TEMP 'unavailable-proj-data'
+          $env:PROJ_LIB = $env:PROJ_DATA
+          $env:PROJ_NETWORK = 'ON'
+          Push-Location $env:RUNNER_TEMP
+          try {
+            & $probe
+            & $geoTiffProbe $fixture 2>&1 | Tee-Object -FilePath $probeReport
+          } finally {
+            Pop-Location
+            Remove-Item $probe, $geoTiffProbe
+          }
+
       - name: Upload CTest reports
         if: ${{ always() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
@@ -95,25 +181,19 @@ jobs:
           path: out/build/windows-x64/reports/
           if-no-files-found: warn
 
-      - name: Stage and verify Release files
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          $stage = Join-Path (Get-Location) 'out/artifacts/windows-x64-release'
-          New-Item -ItemType Directory -Force $stage | Out-Null
-          Copy-Item 'out/build/windows-x64/src/app/Release/WorldArchitect.exe' $stage
-          & "$env:WA_QT_ROOT/bin/windeployqt.exe" --release --no-compiler-runtime --no-translations `
-            --no-opengl-sw --no-system-d3d-compiler --dir $stage "$stage/WorldArchitect.exe"
-          $requiredFiles = @('WorldArchitect.exe', 'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll', 'platforms/qwindows.dll')
-          foreach ($file in $requiredFiles) {
-            if (-not (Test-Path (Join-Path $stage $file) -PathType Leaf)) {
-              throw "Missing required Release file: $file"
-            }
-            Write-Host "Verified Release file: $file"
-          }
-
       - name: Upload Windows Release files
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: windows-x64-release
           path: out/artifacts/windows-x64-release/
           if-no-files-found: error
+
+      # pull_request saves are scoped to refs/pull/<number>/merge, never main.
+      - name: Save vcpkg packages after successful validation
+        if: >-
+          steps.abi.outputs.key != '' && steps.packages.outputs.cache-hit != 'true' &&
+          (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/wa-vcpkg-packages
+          key: ${{ steps.abi.outputs.key }}

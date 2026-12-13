@@ -19,6 +19,36 @@ set_tests_properties(
     ENVIRONMENT "QT_QPA_PLATFORM=windows;QT_QPA_PLATFORM_PLUGIN_PATH=$<TARGET_FILE_DIR:Qt6::Widgets>/../plugins/platforms"
 )
 
+add_executable(world_architect_proj_probe proj_runtime_probe.cpp)
+target_link_libraries(world_architect_proj_probe PRIVATE world_architect_proj Qt6::Core)
+add_dependencies(world_architect_proj_probe world_architect_proj_assets)
+add_custom_command(TARGET world_architect_proj_probe POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "$<TARGET_FILE:world_architect_proj_probe>" "${WORLD_ARCHITECT_PROJ_STAGE}"
+    VERBATIM
+)
+add_test(NAME integration.proj.offline_runtime
+    COMMAND "${WORLD_ARCHITECT_PROJ_STAGE}/$<TARGET_FILE_NAME:world_architect_proj_probe>")
+set_tests_properties(integration.proj.offline_runtime PROPERTIES
+    TIMEOUT 20
+    ENVIRONMENT "PROJ_DATA=unavailable-proj-data;PROJ_LIB=unavailable-proj-data;PROJ_NETWORK=ON"
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
+)
+
+add_executable(world_architect_project_crs_tests project_crs_test.cpp)
+target_link_libraries(world_architect_project_crs_tests PRIVATE
+    world_architect_proj world_architect_storage Catch2::Catch2WithMain
+)
+add_dependencies(world_architect_project_crs_tests world_architect_proj_assets)
+add_test(NAME integration.proj.project_crs COMMAND world_architect_project_crs_tests "[project-crs]")
+add_test(NAME integration.proj.axis_order_and_units COMMAND world_architect_project_crs_tests "[axis-order]")
+set_tests_properties(integration.proj.project_crs integration.proj.axis_order_and_units PROPERTIES
+    TIMEOUT 20
+    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    ENVIRONMENT "WORLD_ARCHITECT_PROJ_RESOURCES=${WORLD_ARCHITECT_PROJ_STAGE}"
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
+)
+
 add_executable(world_architect_manifest_tests project_manifest_test.cpp)
 target_link_libraries(world_architect_manifest_tests PRIVATE world_architect_storage Catch2::Catch2)
 target_compile_definitions(world_architect_manifest_tests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
@@ -46,3 +76,35 @@ set_tests_properties(
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
 )
+
+add_executable(world_architect_geotiff_tests geotiff_metadata_test.cpp)
+target_link_libraries(world_architect_geotiff_tests PRIVATE
+    world_architect_import_export Catch2::Catch2WithMain
+)
+configure_file(../testdata/dem/reference.tif dem-reference.tif COPYONLY)
+configure_file(../testdata/dem/no-reference.tif dem-no-reference.tif COPYONLY)
+configure_file(../testdata/dem/tiled-edge.tif dem-tiled-edge.tif COPYONLY)
+add_dependencies(world_architect_geotiff_tests world_architect_proj_assets)
+add_test(NAME integration.geotiff.dimensions
+    COMMAND world_architect_geotiff_tests "[geotiff-dimensions]")
+add_test(NAME integration.geotiff.crs
+    COMMAND world_architect_geotiff_tests "[geotiff-crs]")
+add_test(NAME integration.geotiff.affine
+    COMMAND world_architect_geotiff_tests "[geotiff-affine]")
+add_test(NAME integration.geotiff.unit
+    COMMAND world_architect_geotiff_tests "[geotiff-unit]")
+add_test(NAME integration.geotiff.nodata
+    COMMAND world_architect_geotiff_tests "[geotiff-nodata]")
+add_test(NAME integration.geotiff.edge_tile
+    COMMAND world_architect_geotiff_tests "[geotiff-edge-tile]")
+set_tests_properties(
+    integration.geotiff.dimensions integration.geotiff.crs integration.geotiff.affine integration.geotiff.unit integration.geotiff.nodata integration.geotiff.edge_tile
+    PROPERTIES
+    TIMEOUT 20
+    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    ENVIRONMENT "PROJ_DATA=${WORLD_ARCHITECT_PROJ_STAGE}/share/proj"
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
+)
+
+add_executable(world_architect_geotiff_release_probe geotiff_release_probe.cpp)
+target_link_libraries(world_architect_geotiff_release_probe PRIVATE world_architect_import_export)
