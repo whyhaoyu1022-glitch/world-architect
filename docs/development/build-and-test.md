@@ -98,8 +98,14 @@ ctest --preset windows-x64-release --output-on-failure --no-tests=error -R '^int
 
 只按完整键恢复，vcpkg 仍逐包校验 ABI。缺包时从源码编译。全部验证和上传成功后，main 写入默认分支作用域，同仓 PR 仅写自己的合并引用，外部 PR 不执行保存步骤。main 无法读取 PR 的缓存。保留 `pull_request` 事件及只读仓库权限。严禁缓存工作区、下载目录、凭据、用户目录或项目数据。Qt 安装在基线仅耗时 27 秒，暂不缓存。
 
+## 冷构建与耗时核对
+
+在 Actions → Windows CI → Run workflow 手动运行，或等待每周日 03:17 UTC 的定时验证。两者均保留 `VCPKG_BINARY_SOURCES=clear`，不读写 Actions 缓存。合并前可在 PR 标题开头加 `[cold]` 再开 PR 或推送，走同一路径。仅编辑标题不会触发运行。普通 PR 新提交会取消该 PR 的旧常规验证，转为可审阅时也运行。每次冷构建和 main 推送独立运行，预算 90 分钟。
+
+核对相同提交的无缓存、首次填充及两次独立命中作业。先看 Restore / Save 步骤的键，再看 Configure 的 vcpkg 恢复包数、GDAL 和 PROJ 的安装记录及是否出现源码构建。不能将外层命中直接当成 ABI 命中。记录作业起止、配置、Release 编译与 CTest 时长，核对完整 JUnit、空选集退出 8、离线 PROJ、发布目录 GeoTIFF 样例读取日志和两个下载产物。热作业目标为各 10 分钟以内。
+
 ## GitHub Actions 产物与分支保护
 
-Windows CI 对目标分支为 `main` 的 PR 和 `main` 上的 push 执行。工作流依赖公开的依赖源和 `contents: read`，无需自定义 Secrets。打开对应 PR 最新提交的 Actions 运行，在 **Artifacts** 中下载 `windows-x64-test-reports`，其中包含 CTest 日志、JUnit XML 和零测试验证日志。测试失败时仍上传已生成的报告。成功运行提供 `windows-x64-release`，可按 [README](../../README.md) 启动。
+Windows CI 对目标分支为 `main` 的 PR 和 `main` 上的 push 执行。工作流依赖公开的依赖源和 `contents: read`，无需自定义 Secrets。打开对应 PR 最新提交的 Actions 运行，在 **Artifacts** 中下载 `windows-x64-test-reports`，其中包含 CTest 日志、JUnit XML、零测试验证日志和发布探针的 geotiff-release-probe.log。测试失败时仍上传已生成的报告。成功运行提供 `windows-x64-release`，可按 [README](../../README.md) 启动。
 
 首轮基线的 `main` 未启用分支保护，GitHub Rulesets API 对该私有仓库返回套餐限制。所有改动走 PR，由 B 核对结论和 PR 最新提交的 CI，用户决定合并。仓库设置支持时，配置 PR 审查、Windows CI 必须通过和禁止强推。
