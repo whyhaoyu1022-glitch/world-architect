@@ -16,6 +16,14 @@ set_tests_properties(unit.planet_definition PROPERTIES
 add_executable(world_architect_geo_tests geographic_coordinate_test.cpp)
 target_link_libraries(world_architect_geo_tests PRIVATE world_architect_geo Catch2::Catch2WithMain)
 
+target_sources(world_architect_geo_tests PRIVATE map_projection_test.cpp)
+add_test(NAME unit.equirectangular_forward COMMAND world_architect_geo_tests "[eqc-forward]")
+set_tests_properties(unit.equirectangular_forward PROPERTIES TIMEOUT 15)
+add_test(NAME unit.equirectangular_inverse COMMAND world_architect_geo_tests "[eqc-inverse]")
+set_tests_properties(unit.equirectangular_inverse PROPERTIES TIMEOUT 15)
+add_test(NAME unit.web_mercator_domain COMMAND world_architect_geo_tests "[web-mercator]")
+set_tests_properties(unit.web_mercator_domain PROPERTIES TIMEOUT 15)
+
 add_test(NAME unit.longitude_normalization COMMAND world_architect_geo_tests "[longitude]")
 set_tests_properties(unit.longitude_normalization PROPERTIES TIMEOUT 15)
 add_test(NAME unit.latitude_validation COMMAND world_architect_geo_tests "[latitude]")
