@@ -1,0 +1,4 @@
+add_library(world_architect_terrain_analysis STATIC terrain_derivatives.cpp terrain_derivatives.h)
+target_include_directories(world_architect_terrain_analysis PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(world_architect_terrain_analysis PUBLIC world_architect_raster)
+target_sources(world_architect_terrain_analysis PRIVATE coastline.cpp coastline.h)
