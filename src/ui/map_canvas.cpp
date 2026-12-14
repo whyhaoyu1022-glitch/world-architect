@@ -12,7 +12,22 @@ namespace world_architect::ui {
 MapCanvas::MapCanvas(QWidget *parent, std::unique_ptr<MapRenderer> renderer,
                      geo::MapViewState view)
     : QWidget(parent), renderer_(std::move(renderer)), view_(view) {
+    setAutoFillBackground(true);
     setMouseTracking(true);
+}
+
+void MapCanvas::setElevationLayer(rendering::GrayscaleRange style,
+                                  ElevationPainter paint) {
+    elevation_.emplace(style);
+    paintElevation_ = std::move(paint);
+    update();
+}
+
+void MapCanvas::setElevationVisible(bool visible) {
+    if (elevation_ && elevation_->isVisible() != visible) {
+        elevation_->setVisible(visible);
+        update();
+    }
 }
 
 void MapCanvas::paintEvent(QPaintEvent *event) {
@@ -20,6 +35,10 @@ void MapCanvas::paintEvent(QPaintEvent *event) {
     if (renderer_) {
         QPainter surface(this);
         renderer_->render(surface, size(), view_);
+    }
+    if (elevation_ && elevation_->isVisible() && paintElevation_) {
+        QPainter surface(this);
+        paintElevation_(*elevation_, surface, size(), view_);
     }
 }
 

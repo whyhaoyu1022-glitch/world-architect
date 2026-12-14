@@ -4,10 +4,14 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QCheckBox>
 #include <QDockWidget>
 #include <QLabel>
 #include <QMouseEvent>
+#include <QPainter>
 #include <QTest>
+
+#include <array>
 
 using world_architect::ui::MainWindow;
 using world_architect::ui::MapCanvas;
@@ -16,6 +20,52 @@ class MapPanelTest final : public QObject {
     Q_OBJECT
 
   private slots:
+    void togglesElevationFromLayersDock() {
+        MainWindow window;
+        window.show();
+        auto *layers =
+            window.findChild<QDockWidget *>(QStringLiteral("layersDock"));
+        QVERIFY(layers);
+        auto *toggle = layers->findChild<QCheckBox *>(
+            QStringLiteral("elevationLayerVisible"));
+        auto *canvas = dynamic_cast<MapCanvas *>(window.centralWidget());
+        QVERIFY(toggle);
+        QVERIFY(canvas);
+        QVERIFY(!toggle->isEnabled());
+        QTRY_VERIFY(canvas->isVisible());
+        const auto frame = [canvas] { return canvas->grab().toImage(); };
+        const auto background = frame();
+        const std::array samples{-20.0, 0.0, 20.0, -9999.0};
+        int reads = 0;
+        window.setElevationLayer(
+            QStringLiteral("高程"), {-20.0, 20.0},
+            [&](const world_architect::rendering::ElevationLayerView &layer,
+                QPainter &painter, QSize viewport, const auto &) {
+                ++reads;
+                layer.paintTile(painter, QRect(QPoint(), viewport), {2, 2},
+                                samples, -9999.0);
+            });
+        QTRY_VERIFY(toggle->isChecked());
+        const auto visible = frame();
+        QVERIFY(visible != background);
+        QCOMPARE(visible.pixel(visible.width() / 4, visible.height() / 4),
+                 qRgb(0, 0, 0));
+        QCOMPARE(visible.pixel(3 * visible.width() / 4, visible.height() / 4),
+                 qRgb(128, 128, 128));
+        QCOMPARE(visible.pixel(visible.width() / 4, 3 * visible.height() / 4),
+                 qRgb(255, 255, 255));
+        const QPoint indicator(8, toggle->height() / 2);
+        QTest::mouseClick(toggle, Qt::LeftButton, Qt::NoModifier, indicator);
+        QVERIFY(!toggle->isChecked());
+        const auto beforeHiddenPaint = reads;
+        QCOMPARE(frame(), background);
+        QCOMPARE(reads, beforeHiddenPaint);
+        QTest::mouseClick(toggle, Qt::LeftButton, Qt::NoModifier, indicator);
+        QVERIFY(toggle->isChecked());
+        QCOMPARE(frame(), visible);
+        QVERIFY(reads > beforeHiddenPaint);
+    }
+
     void showsGeographicPointer() {
         MainWindow window;
         window.resize(1040, 780);
