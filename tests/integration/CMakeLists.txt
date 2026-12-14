@@ -108,3 +108,14 @@ set_tests_properties(
 
 add_executable(world_architect_geotiff_release_probe geotiff_release_probe.cpp)
 target_link_libraries(world_architect_geotiff_release_probe PRIVATE world_architect_import_export)
+
+find_package(GDAL 3.11.0 EXACT CONFIG REQUIRED)
+target_sources(world_architect_geotiff_tests PRIVATE geotiff_export_test.cpp)
+target_link_libraries(world_architect_geotiff_tests PRIVATE GDAL::GDAL)
+add_test(NAME integration.geotiff.export
+    COMMAND world_architect_geotiff_tests "[geotiff-export]")
+set_tests_properties(integration.geotiff.export PROPERTIES
+    TIMEOUT 20
+    ENVIRONMENT "PROJ_DATA=${WORLD_ARCHITECT_PROJ_STAGE}/share/proj"
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
+)

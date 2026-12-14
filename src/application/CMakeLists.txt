@@ -1,3 +1,7 @@
 add_library(world_architect_project_session STATIC project_session.cpp project_session.h dem_import_request.h)
 target_include_directories(world_architect_project_session PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(world_architect_project_session PUBLIC world_architect_storage)
+
+add_library(world_architect_terrain_editor STATIC terrain_editor.cpp terrain_editor.h)
+target_include_directories(world_architect_terrain_editor PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(world_architect_terrain_editor PUBLIC world_architect_raster)
