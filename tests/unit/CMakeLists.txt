@@ -58,3 +58,12 @@ add_test(NAME unit.raster_layer_priority COMMAND world_architect_elevation_sampl
 set_tests_properties(unit.raster_layer_priority PROPERTIES TIMEOUT 20)
 add_test(NAME unit.raster_query_details COMMAND world_architect_elevation_sampling_tests "[elevation-query-details]")
 set_tests_properties(unit.raster_query_details PROPERTIES TIMEOUT 20)
+
+add_test(NAME unit.raster_viewport_tiles COMMAND world_architect_raster_grid_tests "[raster-viewport]")
+set_tests_properties(unit.raster_viewport_tiles PROPERTIES TIMEOUT 20)
+target_sources(world_architect_raster_grid_tests PRIVATE raster_tile_cache_test.cpp)
+add_test(NAME unit.raster_tile_cache COMMAND world_architect_raster_grid_tests "[raster-tile-cache]")
+set_tests_properties(unit.raster_tile_cache PROPERTIES TIMEOUT 20)
+target_sources(world_architect_raster_grid_tests PRIVATE raster_overview_test.cpp)
+add_test(NAME unit.raster_display_overview COMMAND world_architect_raster_grid_tests "[raster-overview]")
+set_tests_properties(unit.raster_display_overview PROPERTIES TIMEOUT 20)
