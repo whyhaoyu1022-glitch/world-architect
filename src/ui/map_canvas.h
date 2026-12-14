@@ -1,10 +1,12 @@
 #pragma once
 
+#include "elevation_layer_view.h"
 #include "geographic_coordinate.h"
 #include "map_view_state.h"
 
 #include <QWidget>
 
+#include <functional>
 #include <memory>
 #include <optional>
 
@@ -19,6 +21,12 @@ class MapRenderer {
                         const geo::MapViewState &view) = 0;
 };
 
+// The provider supplies visible tiles for the current viewport. The canvas
+// retains only the drawing style and the provider, not the source DEM.
+using ElevationPainter =
+    std::function<void(const rendering::ElevationLayerView &, QPainter &, QSize,
+                       const geo::MapViewState &)>;
+
 class MapCanvas final : public QWidget {
     Q_OBJECT
 
@@ -28,6 +36,10 @@ class MapCanvas final : public QWidget {
                        geo::MapViewState view = {});
 
     [[nodiscard]] geo::MapViewState viewState() const noexcept { return view_; }
+
+    void setElevationLayer(rendering::GrayscaleRange style,
+                           ElevationPainter paint);
+    void setElevationVisible(bool visible);
 
   signals:
     void pointerCoordinateChanged(
@@ -44,6 +56,8 @@ class MapCanvas final : public QWidget {
 
     std::unique_ptr<MapRenderer> renderer_;
     geo::MapViewState view_;
+    std::optional<rendering::ElevationLayerView> elevation_;
+    ElevationPainter paintElevation_;
     std::optional<QPointF> dragPosition_;
 };
 

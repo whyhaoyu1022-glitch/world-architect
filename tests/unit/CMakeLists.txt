@@ -58,3 +58,37 @@ add_test(NAME unit.raster_layer_priority COMMAND world_architect_elevation_sampl
 set_tests_properties(unit.raster_layer_priority PROPERTIES TIMEOUT 20)
 add_test(NAME unit.raster_query_details COMMAND world_architect_elevation_sampling_tests "[elevation-query-details]")
 set_tests_properties(unit.raster_query_details PROPERTIES TIMEOUT 20)
+
+add_test(NAME unit.raster_viewport_tiles COMMAND world_architect_raster_grid_tests "[raster-viewport]")
+set_tests_properties(unit.raster_viewport_tiles PROPERTIES TIMEOUT 20)
+target_sources(world_architect_raster_grid_tests PRIVATE raster_tile_cache_test.cpp)
+add_test(NAME unit.raster_tile_cache COMMAND world_architect_raster_grid_tests "[raster-tile-cache]")
+set_tests_properties(unit.raster_tile_cache PROPERTIES TIMEOUT 20)
+target_sources(world_architect_raster_grid_tests PRIVATE raster_overview_test.cpp)
+add_test(NAME unit.raster_display_overview COMMAND world_architect_raster_grid_tests "[raster-overview]")
+set_tests_properties(unit.raster_display_overview PROPERTIES TIMEOUT 20)
+
+add_executable(world_architect_elevation_render_tests elevation_grayscale_test.cpp)
+target_link_libraries(world_architect_elevation_render_tests PRIVATE world_architect_rendering Catch2::Catch2WithMain)
+add_test(NAME unit.raster_elevation_grayscale COMMAND world_architect_elevation_render_tests "[elevation-grayscale]")
+set_tests_properties(unit.raster_elevation_grayscale PROPERTIES
+    TIMEOUT 20
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Gui>"
+)
+
+target_sources(world_architect_elevation_render_tests PRIVATE elevation_layer_view_test.cpp)
+add_test(NAME unit.raster_layer_visibility COMMAND world_architect_elevation_render_tests "[elevation-layer-visibility]")
+set_tests_properties(unit.raster_layer_visibility PROPERTIES
+    TIMEOUT 20
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Gui>"
+)
+
+target_sources(world_architect_brush_tests PRIVATE elevation_brush_test.cpp)
+add_test(NAME unit.brush_raise COMMAND world_architect_brush_tests "[brush-raise]")
+set_tests_properties(unit.brush_raise PROPERTIES TIMEOUT 20)
+add_test(NAME unit.brush_lower COMMAND world_architect_brush_tests "[brush-lower]")
+set_tests_properties(unit.brush_lower PROPERTIES TIMEOUT 20)
+add_test(NAME unit.brush_flatten COMMAND world_architect_brush_tests "[brush-flatten]")
+set_tests_properties(unit.brush_flatten PROPERTIES TIMEOUT 20)
+add_test(NAME unit.brush_smooth COMMAND world_architect_brush_tests "[brush-smooth]")
+set_tests_properties(unit.brush_smooth PROPERTIES TIMEOUT 20)

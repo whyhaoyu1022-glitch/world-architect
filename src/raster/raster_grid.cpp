@@ -67,4 +67,22 @@ std::optional<TileLocation> locateRasterTile(RasterSize raster, RasterSize tile,
     };
 }
 
+std::optional<TileRange> visibleRasterTiles(RasterSize raster, RasterSize tile,
+                                            RasterViewport viewport) {
+    const GridCell first{std::max(0, viewport.first.column),
+                         std::max(0, viewport.first.row)};
+    const GridCell pastEnd{std::min(raster.columns, viewport.pastEnd.column),
+                           std::min(raster.rows, viewport.pastEnd.row)};
+    if (first.column >= pastEnd.column || first.row >= pastEnd.row) {
+        return std::nullopt;
+    }
+    const auto firstTile = locateRasterTile(raster, tile, first);
+    const auto lastTile =
+        locateRasterTile(raster, tile, {pastEnd.column - 1, pastEnd.row - 1});
+    if (!firstTile || !lastTile) {
+        return std::nullopt;
+    }
+    return TileRange{firstTile->tile, lastTile->tile};
+}
+
 } // namespace world_architect::raster
